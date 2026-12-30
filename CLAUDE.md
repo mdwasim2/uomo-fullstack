@@ -8,7 +8,7 @@ Uomo is an eCommerce platform made of three independent apps. It is not an npm w
 
 - `uomo-backend/`: Express 4 + Mongoose REST API (CommonJS JavaScript), port 5000, everything under `/api`
 - `uomo-final/`: customer storefront, Next.js 16 App Router + React 19 (JavaScript), port 3000
-- `uomo-dashboard/`: admin/merchant panel, Vite + React 19 + TypeScript
+- `uomo-dashboard/`: dashboard for admins, staff and merchants, Vite + React 19 + TypeScript, port 5174
 
 ## Commands
 
@@ -18,63 +18,54 @@ Uomo is an eCommerce platform made of three independent apps. It is not an npm w
 | `uomo-final` | `npm run dev` | `npm run build`, then `npm start` | `npm run lint` |
 | `uomo-dashboard` | `npm run dev` | `npm run build` (type-checks with `tsc -b` first) | `npm run lint` |
 
-There is no test runner or test script in any of the apps.
+Only the backend has tests: `TEST_MONGO_URI="mongodb://127.0.0.1:27017/?directConnection=true" npm test`. They create and drop their own database on a local replica set. `npm run seed:dev` empties the database in `MONGO_URI` and fills it with demo data; it refuses hosts other than this computer. Reseeding changes product ids, so rebuild a running production build of the storefront afterwards.
 
-The backend's CORS list (`src/app.js`) allows `localhost:3000`, `localhost:5174`, the Vercel storefront and `FRONTEND_URL`. Vite's default port, 5173, is not in it, so run the dashboard with `npm run dev -- --port 5174` unless `FRONTEND_URL` covers it.
+**The `.env` files on this machine point at live services.** Override `MONGO_URI` and `UPLOAD_DRIVER=local` in the shell before running the backend, and `NEXT_PUBLIC_BACKEND_API_URL` / `VITE_API_BASE_URL` for the frontends.
 
 ## Environment variables
 
-The READMEs and `.env.example` are out of date here; these are the names the code reads.
-
-- Backend: `MONGO_URI` (required), `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (not `JWT_SECRET`; if unset they silently fall back to hardcoded strings), `CLOUDINARY_*`, `FRONTEND_URL`, `STRIPE_SECRET_KEY`, `SSLCOMMERZ_*`, `CURRENCY`, `INSIDE_DHAKA_CHARGE`, `OUTSIDE_DHAKA_CHARGE`, `STOREFRONT_URL` (base of password reset links), `MAIL_FROM` with `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` (without them reset links are only logged in development, and the endpoint returns 503 otherwise), `SSL_ENABLED` with `SSL_KEY_PATH`/`SSL_CERT_PATH`
-- Storefront: `NEXT_PUBLIC_BACKEND_API_URL` (includes `/api`; not `NEXT_PUBLIC_API_URL`), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BACKEND_TIMEOUT_MS`, `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_LAUNCH_DATE` (optional countdown on `/coming-soon`)
-- Dashboard: `VITE_API_BASE_URL` (includes `/api`)
-
-Both frontends default to `http://localhost:5000/api`.
+`docs/ENVIRONMENT.md` lists the names the code reads. The `.env.example` files are out of date. Both frontends default to `http://localhost:5000/api`.
 
 ## Backend
 
-Each feature is a folder in `src/` with `routes/`, `controllers/` and `services/`. Models are shared in `src/models/`, and routers are mounted in `src/routes/index.js`, which is the accurate list of API prefixes (the README's is not; for example, uploads are at `/api/uploads`).
+Each feature is a folder in `src/` with `routes/`, `controllers/` and `services/` (small ones keep handlers in the routes file). Models are shared in `src/models/`. `src/routes/index.js` lists the prefixes and `docs/API.md` the endpoints.
 
-- **Controllers** are wrapped in `express-async-handler`. They parse the query/body, set `res.status(...)` and then throw. **Services** own Mongoose and Cloudinary work.
-- **Errors**: `errorHandler` uses `err.statusCode`, then a status already set on `res`, then 500. A plain `throw new Error()` in a service therefore returns 500, even for cases like invalid credentials; use `utils/httpError.js` when throwing from a service.
-- **Responses** are raw documents, and lists are typically `{ items, total, page, limit }`. The `buildApiResponse` envelope in `utils/apiUtils.js` is unused.
-- **Images**: multer keeps uploads in memory, controllers put the files on `req.body`, and services pass them to `uploadImage` in `utils/cloudinary.js`, which also accepts existing Cloudinary URLs. Services delete replaced images from Cloudinary.
-- **Roles** are `user`, `merchant` and `admin`. Middleware in `authMiddleware.js`: `protect`, `admin`, `merchant` and `merchantOrAdmin` (both require an approved merchant), and `optionalProtect` (used for guest checkout).
-- **Products**: variants are a separate `Variant` collection referenced by ID, so the `variants.size` and `variants.color` filters in `getAllProducts` cannot match. On create, `brand` is sent as a brand ID, must be approved, and is stored as the brand's name.
-- **Reviews** are a separate `Review` collection, one per user and product; posting again updates it. `isVerifiedPurchase` is set from the user's orders.
-- **Order tracking** (`POST /api/orders/track`) is unauthenticated and matches the order ID, or its last 8 characters, with the billing email. Keep addresses and contact details out of its response.
-- **Orders and payments**: the storefront checks out through `POST /api/orders`. The Stripe and SSLCommerz endpoints in `src/payments` are not called by the storefront, and the SSLCommerz callback URLs have no matching routes.
+- **Errors**: throw `httpError(status, message)` from `utils/httpError.js`. A plain `Error` returns 500. Validate bodies with `validate(zodSchema)`.
+- **Responses** are raw documents; lists are `{ items, total, page, limit }`. Use `parseListOptions` for paging.
+- **Roles** are `user`, `merchant`, `staff` and `admin`. Use `can("permission")` from the list in `utils/permissions.js`, or `canOrMerchant` where merchants manage their own records, which services must then filter by owner.
+- **Orders**: the server prices every order in `orders/services/pricingService.js`. `POST /orders/quote` returns the amounts and `POST /orders` refuses a different `total`. Stock changes run in transactions and are recorded as stock movements; do not set `stock` directly.
+- **Website content**: one `SiteContent` document per group of settings, with schemas in `src/cms/`. The homepage is a list of sections with a draft and a published version. HTML is cleaned with `cleanHtml` when saved, which is why the storefront can render it.
+- **Images** go through `utils/cloudinary.js`. Images in the media library are kept when a record stops using them.
+- **Email and phone are unique when present**: unset them instead of storing `""`.
+- **Order tracking** is public. Keep addresses and contact details out of its response.
+- **Products**: variants are a separate `Variant` collection. `brand` is sent as a brand id and stored as its name.
 
 ## Authentication across apps
 
-Login returns the tokens in the JSON body and also sets httpOnly cookies (access 15 minutes, refresh 7 days).
+Login returns the tokens in the body and sets httpOnly cookies (access 15 minutes, refresh 7 days). `protect` reads the `Authorization` header before the cookie. `/auth/refresh` takes the token from the body, then the cookie. Changing a password ends every other session.
 
-- `protect` reads the cookie **before** the `Authorization` header. Cookies are shared across localhost ports, so signing in to the dashboard also changes who the storefront's requests run as.
-- `/auth/refresh` reads only the cookie, never the body or header. The cookies are `sameSite: "strict"`, so refresh does not work when frontend and API are on different sites.
-- The storefront keeps tokens in the persisted Zustand store `uomo-auth` (localStorage); the dashboard keeps them in sessionStorage through `utils/tokenStorage.ts`. Each has its own axios interceptor that refreshes on 401.
-- The storefront's interceptor writes refreshed tokens straight to localStorage, so the in-memory auth store keeps the old ones until reload.
+The storefront keeps its session in the persisted Zustand store `uomo-auth`, and the dashboard in sessionStorage, or localStorage with "Keep me signed in". Each has an axios interceptor that refreshes on 401. In the storefront, use `startSession` and `endSession` from `lib/session.js`, which also sync the cart and wishlist.
 
 ## Storefront (`uomo-final`)
 
-The app was migrated from Vite + React Router, and the later half of its README still describes that version.
-
-- **Routing**: `next.config.mjs` aliases `react-router-dom` to `src/lib/router-compat.jsx`, which implements `Link`, `NavLink`, `useNavigate`, `useLocation` and `useParams` on Next navigation. The alias is webpack-only, which is why the scripts pass `--webpack`. `Outlet` renders nothing; use Next layouts.
-- **Pages** in `src/app/**/page.jsx` are thin and render components from `src/component/` (feature UI) or `src/views/`. shadcn primitives live in `src/components/ui`. Metadata goes in each route's `layout.jsx`.
+- **Routing**: `next.config.mjs` aliases `react-router-dom` to `src/lib/router-compat.jsx` (`Link`, `useNavigate`, `useLocation` only). The alias is webpack-only, which is why the scripts pass `--webpack`.
+- **Pages** in `src/app/**/page.jsx` fetch data and render components from `src/component/` or `src/views/`. Metadata goes in the page, through `pageMetadata` in `lib/seo.js`; the root layout adds the store's name to titles.
+- **`app/[slug]`** serves pages written in the dashboard. A new top-level route must also be added to `RESERVED` in the backend's `cms/services/pageService.js`.
 - **Next 16 params**: `params` is a Promise in pages, layouts and `generateMetadata`, so await it.
 - **Layout variants** (`/home/2-22`, `/shop/1-11`, `/product-layouts/1-11`, `/blog/1-3`, listed at `/layouts`) are defined as data in `src/helper/layoutVariants.js` and drawn by shared renderers: `component/homeVariants/`, `views/ShopVariantView.jsx`, `ProductGallery.jsx` with `Top.jsx`, and `BlogVariant.jsx`. Add an entry there instead of a new page. They are `noindex`. Real product pages use product layout 1.
-- **Data** has two paths. `src/api/serverFetch.js` is for server components (`fetch` with ISR, returns empty results on failure); the home page uses it. `src/api/apiInstans.js`, wrapped by React Query hooks in `src/coustomHook/`, is for the client. Each has its own copy of the product normalizer (`_id` to `id`, `name` to `title`, first image to `thumbnail`), so change both together.
-- In `src/api/axios.js`, `backendInstance` is the real API. `instance` points at dummyjson.com and is left over from the prototype.
-- **Shop filtering is client-side**: up to 1000 products are fetched, then `useFilteredProducts` applies search, filters and sorting from one small Zustand store per filter in `src/store/`.
-- **Cart**: `cartSlice.js` is local-only for guests. When logged in it updates optimistically, then syncs with `/api/cart`. Line IDs are `productId` or `productId-variantId`.
-- **Styling**: Tailwind 4, configured in `src/index.css` through `@theme` (no Tailwind config file), including the custom colors and `texts_*` typography classes.
+- **Homepage**: `component/layouts/home/HomeSections.jsx` draws the sections from `/cms/home`. A new section type needs a component there, a schema in the backend and an entry in the dashboard's `pages/website/sections.ts`. `/preview/home` draws unsaved sections sent by the dashboard with `postMessage`.
+- **Settings** (store, menus, checkout, delivery) come from `useSettings()` in client components and `fetchSettings()` on the server.
+- **Data**: `src/api/serverFetch.js` is for server components (cached for 30 seconds, empty results on failure) and `src/api/apiInstans.js` for the browser. Both use `normalizeProduct` from `lib/product.js` (`_id` to `id`, `name` to `title`, first image to `thumbnail`).
+- **Shop filtering is client-side**, on up to 1000 products. The URL holds the filters; `useShopFilters` reads and changes them.
+- **Cart**: local for guests, saved to `/api/cart` when signed in. Line ids are `productId` or `productId-variantId`. Amounts at checkout come from `useQuote`.
+- **Styling**: Tailwind 4, configured in `src/index.css` through `@theme`, with `texts_*` and `head_*` type classes and the `btn` and `field` styles. Icons are `react-icons/fi`. The header is in the page flow, so pages need no top offset.
+- **Shared parts** in `component/common/`: `Sheet` for every dialog and drawer, `Field` for inputs, `EmptyState`, `Product`, `Images`.
 
 Existing misspelled names (`coustomHook`, `apiInstans`, `allProuct`, and the routes `order-recived` and `shoping-and-checkout`) are used throughout imports and URLs, so match them.
 
 ## Dashboard (`uomo-dashboard`)
 
-- Routes are declared in `src/App.tsx` with `react-router` v7. `ProtectedRoute` admits admins and approved merchants only; it does not restrict individual pages by role, so pages handle that themselves.
-- Resource management screens are in `src/pages/Tables/`. Calls go through the per-resource objects in `src/utils/apiClient.ts` (`productsApi`, `ordersApi` and so on), built on the axios instance in `src/utils/api.ts`. Send images as `FormData`.
-- Some client methods have no backend route, such as `authApi.updateUser`, `authApi.deleteUser` and `ordersApi.delete`. Check the backend router before using one.
-- The charts, UI elements, forms and blank pages are template demos, not product features.
-- SVGs are imported as components with `ReactComponent` through `vite-plugin-svgr` and exported from `src/icons/index.ts`.
+- Screens are listed in `PAGES` in `src/App.tsx`, and the menu with the permission each entry needs in `src/layout/nav`. The API checks every request again.
+- `src/pages/website/` is the website editor; `sections.ts` describes the fields of each homepage section.
+- `src/lib/api.ts` holds the axios instance and tokens. Most list screens are a `CrudPage` or a `DataTable`; build forms with `Fields` and dialogs with `Dialog`. Reuse `components/ui.tsx` before adding styles.
+- Colors are neutral with one red accent.
