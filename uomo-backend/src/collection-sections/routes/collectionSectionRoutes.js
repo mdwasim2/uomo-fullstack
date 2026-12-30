@@ -6,14 +6,14 @@ const {
   updateCollectionSection,
   deleteCollectionSection,
 } = require("../controllers/collectionSectionController");
-const { protect, admin } = require("../../middlewares/authMiddleware");
+const { protect, can } = require("../../middlewares/authMiddleware");
 
 const router = express.Router();
 
 router.get("/", getAllCollectionSections);
 router.get("/:id", getCollectionSection);
-router.post("/", protect, admin, createCollectionSection);
-router.put("/:id", protect, admin, updateCollectionSection);
-router.delete("/:id", protect, admin, deleteCollectionSection);
+router.post("/", protect, can("content.manage"), createCollectionSection);
+router.put("/:id", protect, can("content.manage"), updateCollectionSection);
+router.delete("/:id", protect, can("content.manage"), deleteCollectionSection);
 
 module.exports = router;

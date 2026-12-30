@@ -1,3 +1,5 @@
+const { notify } = require("../../notifications/services/notificationService");
+const httpError = require("../../utils/httpError");
 const ContactMessage = require("../../models/contactMessageModel");
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,12 +29,22 @@ const submitContactMessage = async ({ name, email, message, source }) => {
     throw error;
   }
 
-  return ContactMessage.create({
-    name: normalizedName,
+  const saved = await ContactMessage.create({
+    name: normalizedName.slice(0, 120),
     email: normalizedEmail,
-    message: normalizedMessage,
-    source: String(source || "contact-page").trim(),
+    message: normalizedMessage.slice(0, 5000),
+    source: String(source || "contact-page")
+      .trim()
+      .slice(0, 60),
   });
+  await notify({
+    type: "message",
+    title: `Message from ${saved.name}`,
+    body: saved.message.slice(0, 120),
+    link: `/messages?open=${saved._id}`,
+    permission: "messages.manage",
+  });
+  return saved;
 };
 
 const listContactMessages = async (filter = {}, options = {}) => {
@@ -47,7 +59,25 @@ const listContactMessages = async (filter = {}, options = {}) => {
   return { items, total, page, limit };
 };
 
+const updateContactMessage = async (id, status) => {
+  const message = await ContactMessage.findByIdAndUpdate(
+    id,
+    { status },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!message) throw httpError(404, "Message not found");
+  return message;
+};
+
+const deleteContactMessage = async (id) => {
+  if (!(await ContactMessage.findByIdAndDelete(id))) {
+    throw httpError(404, "Message not found");
+  }
+};
+
 module.exports = {
+  updateContactMessage,
+  deleteContactMessage,
   submitContactMessage,
   listContactMessages,
 };

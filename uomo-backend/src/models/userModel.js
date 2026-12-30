@@ -33,10 +33,10 @@ const userSchema = new mongoose.Schema(
       trim: true,
       sparse: true,
     },
-    password: { type: String, required: true },
+    password: { type: String, required: true, select: false },
     role: {
       type: String,
-      enum: ["user", "admin", "merchant"],
+      enum: ["user", "admin", "merchant", "staff"],
       default: "user",
     },
     // Merchant specific fields
@@ -72,7 +72,24 @@ const userSchema = new mongoose.Schema(
       type: addressSchema,
       default: () => ({}),
     },
-    refreshToken: { type: String },
+    // Permissions for role "staff"
+    staffRole: { type: mongoose.Schema.Types.ObjectId, ref: "Role" },
+    wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
+    // Staff only
+    adminNote: { type: String, trim: true, default: "" },
+    // Single token used before `sessions`; still accepted until it expires
+    refreshToken: { type: String, select: false },
+    // One entry per signed-in device
+    sessions: {
+      type: [
+        {
+          _id: false,
+          tokenHash: { type: String, required: true },
+          expiresAt: { type: Date, required: true },
+        },
+      ],
+      select: false,
+    },
     // SHA-256 of the emailed token, never the token itself
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
@@ -89,5 +106,7 @@ userSchema.pre("validate", function (next) {
   }
   next();
 });
+
+userSchema.index({ role: 1, createdAt: -1 });
 
 module.exports = mongoose.model("User", userSchema);

@@ -24,6 +24,8 @@ const deliveryChargeSchema = new mongoose.Schema(
       trim: true,
       default: "Outside Dhaka",
     },
+    // Orders at or above this subtotal ship free; 0 turns it off
+    freeShippingThreshold: { type: Number, min: 0, default: 0 },
     currency: {
       type: String,
       trim: true,

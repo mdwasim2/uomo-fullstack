@@ -17,6 +17,12 @@ const reviewSchema = new mongoose.Schema(
     comment: { type: String, required: true, trim: true, maxlength: 2000 },
     // True when the reviewer has an order containing the product
     isVerifiedPurchase: { type: Boolean, default: false },
+    // Hidden reviews stay in the dashboard but leave the storefront and rating
+    isHidden: { type: Boolean, default: false },
+    // Shown in the homepage reviews section
+    isFeatured: { type: Boolean, default: false },
+    reply: { type: String, trim: true, default: "", maxlength: 1000 },
+    repliedAt: { type: Date },
   },
   { timestamps: true },
 );

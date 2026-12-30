@@ -1,5 +1,4 @@
 const express = require("express");
-const multer = require("multer");
 const {
   getAllJournals,
   getJournal,
@@ -8,28 +7,32 @@ const {
   updateJournal,
   deleteJournal,
 } = require("../controllers/journalController");
-const { protect, admin } = require("../../middlewares/authMiddleware");
+const {
+  protect,
+  optionalProtect,
+  can,
+} = require("../../middlewares/authMiddleware");
+const { imageUpload } = require("../../middlewares/upload");
 
-const uploadMiddleware = multer({ storage: multer.memoryStorage() });
 const router = express.Router();
 
-router.get("/", getAllJournals);
-router.get("/slug/:slug", getJournalBySlug);
-router.get("/:id", getJournal);
+router.get("/", optionalProtect, getAllJournals);
+router.get("/slug/:slug", optionalProtect, getJournalBySlug);
+router.get("/:id", optionalProtect, getJournal);
 router.post(
   "/",
   protect,
-  admin,
-  uploadMiddleware.single("coverImage"),
+  can("content.manage"),
+  imageUpload.single("coverImage"),
   createJournal,
 );
 router.put(
   "/:id",
   protect,
-  admin,
-  uploadMiddleware.single("coverImage"),
+  can("content.manage"),
+  imageUpload.single("coverImage"),
   updateJournal,
 );
-router.delete("/:id", protect, admin, deleteJournal);
+router.delete("/:id", protect, can("content.manage"), deleteJournal);
 
 module.exports = router;

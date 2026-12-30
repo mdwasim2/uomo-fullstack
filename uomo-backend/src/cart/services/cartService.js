@@ -1,7 +1,62 @@
+const mongoose = require("mongoose");
 const Cart = require("../../models/cartModel");
+const Product = require("../../models/productModel");
+const Variant = require("../../models/variantModel");
+const httpError = require("../../utils/httpError");
 
-const getCartByUser = async (userId) =>
-  Cart.findOne({ user: userId }).populate("items.product").lean();
+/** Current price and option details; the browser's copy may be out of date. */
+const findLine = async ({ product: productId, variantId }) => {
+  if (!mongoose.isValidObjectId(productId)) {
+    throw httpError(400, "Invalid product");
+  }
+  const product = await Product.findOne({
+    _id: productId,
+    ...Product.publicFilter(),
+  }).lean();
+  if (!product) throw httpError(404, "This product is no longer available");
+  const variant = mongoose.isValidObjectId(variantId)
+    ? await Variant.findOne({ _id: variantId, product: productId }).lean()
+    : null;
+  if (variantId && !variant) {
+    throw httpError(404, "This option is no longer available");
+  }
+  return {
+    product: productId,
+    variantId: variant?._id,
+    color: variant?.color || "",
+    size: variant?.size || "",
+    sku: variant?.sku || product.sku || "",
+    price: Number(variant?.price) > 0 ? variant.price : product.price,
+  };
+};
+
+const parseQuantity = (value) => {
+  const quantity = Number(value);
+  if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) {
+    throw httpError(400, "Quantity must be a whole number");
+  }
+  return quantity;
+};
+
+/** The cart with today's prices, without products that left the store. */
+const getCartByUser = async (userId) => {
+  const cart = await Cart.findOne({ user: userId })
+    .populate({ path: "items.product", match: Product.publicFilter() })
+    .populate("items.variantId", "price stock")
+    .lean();
+  if (!cart) return null;
+  const items = cart.items
+    .filter((item) => item.product)
+    .map((item) => {
+      const variant = item.variantId;
+      return {
+        ...item,
+        variantId: variant?._id,
+        price: Number(variant?.price) > 0 ? variant.price : item.product.price,
+      };
+    });
+  return { ...cart, items, total: calculateTotal(items) };
+};
 
 const createCart = async (userId) =>
   Cart.create({ user: userId, items: [], total: 0 });
@@ -19,7 +74,11 @@ const isSameCartLine = (cartItem, item) => {
   return sameProduct && currentVariant === incomingVariant;
 };
 
-const addItemToCart = async (userId, item) => {
+const addItemToCart = async (userId, request) => {
+  const item = {
+    ...(await findLine(request)),
+    quantity: Math.max(1, parseQuantity(request.quantity)),
+  };
   const cart =
     (await Cart.findOne({ user: userId })) || (await createCart(userId));
 
@@ -30,10 +89,6 @@ const addItemToCart = async (userId, item) => {
   if (existing) {
     existing.quantity += item.quantity;
     existing.price = item.price;
-    if (item.variantId !== undefined) existing.variantId = item.variantId;
-    if (item.color !== undefined) existing.color = item.color;
-    if (item.size !== undefined) existing.size = item.size;
-    if (item.sku !== undefined) existing.sku = item.sku;
   } else {
     cart.items.push(item);
   }
@@ -58,11 +113,10 @@ const updateCartItem = async (userId, productId, updates) => {
 
   if (!existing) return null;
 
-  if (updates.quantity !== undefined) existing.quantity = updates.quantity;
-  if (updates.price !== undefined) existing.price = updates.price;
-  if (updates.color !== undefined) existing.color = updates.color;
-  if (updates.size !== undefined) existing.size = updates.size;
-  if (updates.sku !== undefined) existing.sku = updates.sku;
+  if (updates.quantity !== undefined) {
+    existing.quantity = parseQuantity(updates.quantity);
+  }
+  existing.price = (await findLine({ product: productId, variantId })).price;
 
   cart.items = cart.items.filter((item) => item.quantity > 0);
   cart.total = calculateTotal(cart.items);

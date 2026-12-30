@@ -23,4 +23,6 @@ const variantSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+variantSchema.index({ product: 1 });
+
 module.exports = mongoose.model("Variant", variantSchema);

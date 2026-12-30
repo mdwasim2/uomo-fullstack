@@ -1,12 +1,13 @@
 const asyncHandler = require("express-async-handler");
+const { parseListOptions } = require("../../utils/query");
 const subcategoryService = require("../services/subcategoryService");
 
 const getAllSubcategories = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
   const filter = {};
 
   if (req.query.category) filter.category = req.query.category;
@@ -34,7 +35,11 @@ const createSubcategory = asyncHandler(async (req, res) => {
 
   const subcategoryData = {
     ...req.body,
-    isActive: req.user.role === "admin" ? true : false, // Admin creates active, merchant creates inactive
+    // Suggestions from merchants wait for approval
+    isActive:
+      req.user.role === "merchant"
+        ? false
+        : req.body.isActive !== "false" && req.body.isActive !== false,
   };
 
   const subcategory =
@@ -66,11 +71,11 @@ const deleteSubcategory = asyncHandler(async (req, res) => {
 });
 
 const getSubcategoriesByCategory = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
   const filter = {};
 
   if (req.query.isActive !== undefined) {
@@ -103,11 +108,11 @@ const approveSubcategory = asyncHandler(async (req, res) => {
 });
 
 const getPendingSubcategories = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
 
   const result = await subcategoryService.listSubcategories(
     { isActive: false },

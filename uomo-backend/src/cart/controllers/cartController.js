@@ -8,20 +8,16 @@ const getCart = asyncHandler(async (req, res) => {
 });
 
 const addItem = asyncHandler(async (req, res) => {
-  const { product, quantity, price, variantId, color, size, sku } = req.body;
-  if (!product || !quantity || !price) {
+  const { product, quantity, variantId } = req.body;
+  if (!product || !quantity) {
     res.status(400);
-    throw new Error("product, quantity and price are required");
+    throw new Error("product and quantity are required");
   }
 
   const cart = await cartService.addItemToCart(req.user.id, {
     product,
     quantity,
-    price,
     variantId,
-    color,
-    size,
-    sku,
   });
 
   res.status(201).json(cart);
@@ -29,15 +25,11 @@ const addItem = asyncHandler(async (req, res) => {
 
 const updateItem = asyncHandler(async (req, res) => {
   const { productId } = req.params;
-  const { quantity, price, variantId, color, size, sku } = req.body;
+  const { quantity, variantId } = req.body;
 
   const cart = await cartService.updateCartItem(req.user.id, productId, {
     quantity,
-    price,
     variantId,
-    color,
-    size,
-    sku,
   });
 
   if (!cart) {

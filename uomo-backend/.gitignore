@@ -6,4 +6,5 @@ build/
 *.log
 .idea/
 .vscode/
-*.suo     
+*.suo
+uploads/

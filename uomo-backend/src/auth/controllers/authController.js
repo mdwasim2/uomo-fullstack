@@ -1,6 +1,33 @@
 const asyncHandler = require("express-async-handler");
 const authService = require("../services/authService");
+const { parseListOptions, contains } = require("../../utils/query");
+const {
+  notify,
+} = require("../../notifications/services/notificationService");
 const passwordResetService = require("../services/passwordResetService");
+
+/** The account as its owner sees it. */
+const toProfile = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  isActive: user.isActive,
+  merchantStatus: user.merchantStatus,
+  businessName: user.businessName,
+  businessDescription: user.businessDescription,
+  businessAddress: user.businessAddress,
+  profileImage: user.profileImage,
+  addressLine1: user.addressLine1,
+  addressLine2: user.addressLine2,
+  city: user.city,
+  state: user.state,
+  postalCode: user.postalCode,
+  country: user.country,
+  billingAddress: user.billingAddress,
+  shippingAddress: user.shippingAddress,
+});
 
 const setTokenCookies = (res, accessToken, refreshToken) => {
   res.cookie("accessToken", accessToken, {
@@ -27,12 +54,9 @@ const register = asyncHandler(async (req, res) => {
   }
 
   const user = await authService.registerUser({ name, email, phone, password });
-  const { accessToken, refreshToken } = authService.generateTokens(user._id);
-
-  // Store refresh token in DB
-  await authService.updateUser(user._id, {
-    refreshToken,
-  });
+  const { accessToken, refreshToken } = await authService.startSession(
+    user._id,
+  );
 
   setTokenCookies(res, accessToken, refreshToken);
 
@@ -74,6 +98,12 @@ const registerMerchant = asyncHandler(async (req, res) => {
     businessDescription,
     businessAddress,
   });
+  await notify({
+    type: "merchant",
+    title: `${merchant.businessName} asked to sell on the store`,
+    link: "/merchants",
+    permission: "customers.manage",
+  });
 
   res.status(201).json({
     id: merchant._id,
@@ -96,12 +126,9 @@ const login = asyncHandler(async (req, res) => {
   }
 
   const user = await authService.authenticateUser(identifier, password);
-  const { accessToken, refreshToken } = authService.generateTokens(user._id);
-
-  // Store refresh token in DB
-  await authService.updateUser(user._id, {
-    refreshToken,
-  });
+  const { accessToken, refreshToken } = await authService.startSession(
+    user._id,
+  );
 
   setTokenCookies(res, accessToken, refreshToken);
 
@@ -120,9 +147,11 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const refreshToken = asyncHandler(async (req, res) => {
-  const { refreshToken: token } = req.cookies;
+  // The body comes first: cookies are not sent when the site and the API are on
+  // different domains, and on localhost they are shared between both frontends
+  const token = req.body?.refreshToken || req.cookies?.refreshToken;
 
-  if (!token) {
+  if (typeof token !== "string" || !token) {
     res.status(401);
     throw new Error("No refresh token provided");
   }
@@ -141,10 +170,10 @@ const refreshToken = asyncHandler(async (req, res) => {
 });
 
 const logout = asyncHandler(async (req, res) => {
-  const { refreshToken: token } = req.cookies;
+  const token = req.body?.refreshToken || req.cookies?.refreshToken;
 
-  if (token) {
-    await authService.clearUserRefreshToken(token);
+  if (typeof token === "string" && token) {
+    await authService.endSession(token);
   }
 
   res.clearCookie("accessToken");
@@ -154,11 +183,7 @@ const logout = asyncHandler(async (req, res) => {
 });
 
 const getMerchants = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query);
   const filter = {};
 
   if (req.query.status) filter.merchantStatus = req.query.status;
@@ -206,97 +231,7 @@ const updateMe = asyncHandler(async (req, res) => {
     throw new Error("User not found");
   }
 
-  res.json({
-    id: updated._id,
-    name: updated.name,
-    email: updated.email,
-    phone: updated.phone,
-    role: updated.role,
-    merchantStatus: updated.merchantStatus,
-    businessName: updated.businessName,
-    businessDescription: updated.businessDescription,
-    businessAddress: updated.businessAddress,
-    profileImage: updated.profileImage,
-    addressLine1: updated.addressLine1,
-    addressLine2: updated.addressLine2,
-    city: updated.city,
-    state: updated.state,
-    postalCode: updated.postalCode,
-    country: updated.country,
-    billingAddress: updated.billingAddress,
-    shippingAddress: updated.shippingAddress,
-  });
-});
-
-const updateUser = asyncHandler(async (req, res) => {
-  const userId = req.params.id;
-  const allowedFields = [
-    "name",
-    "email",
-    "phone",
-    "role",
-    "merchantStatus",
-    "businessName",
-    "businessDescription",
-    "businessAddress",
-    "addressLine1",
-    "addressLine2",
-    "city",
-    "state",
-    "postalCode",
-    "country",
-    "billingAddress",
-    "shippingAddress",
-  ];
-  const updateData = {};
-
-  if (req.file) {
-    const imageUrl = await uploadImage(req.file.buffer, "profile_images");
-    updateData.profileImage = imageUrl;
-  }
-
-  allowedFields.forEach((field) => {
-    if (req.body[field] !== undefined) {
-      updateData[field] = req.body[field];
-    }
-  });
-
-  const updated = await authService.updateUser(userId, updateData);
-  if (!updated) {
-    res.status(404);
-    throw new Error("User not found");
-  }
-
-  res.json({
-    id: updated._id,
-    name: updated.name,
-    email: updated.email,
-    phone: updated.phone,
-    role: updated.role,
-    merchantStatus: updated.merchantStatus,
-    businessName: updated.businessName,
-    businessDescription: updated.businessDescription,
-    businessAddress: updated.businessAddress,
-    profileImage: updated.profileImage,
-    addressLine1: updated.addressLine1,
-    addressLine2: updated.addressLine2,
-    city: updated.city,
-    state: updated.state,
-    postalCode: updated.postalCode,
-    country: updated.country,
-    billingAddress: updated.billingAddress,
-    shippingAddress: updated.shippingAddress,
-  });
-});
-
-const deleteUser = asyncHandler(async (req, res) => {
-  const userId = req.params.id;
-  const removed = await authService.deleteUser(userId);
-  if (!removed) {
-    res.status(404);
-    throw new Error("User not found");
-  }
-  res.json({ message: "User deleted successfully" });
+  res.json(toProfile(updated));
 });
 
 const approveMerchant = asyncHandler(async (req, res) => {
@@ -330,11 +265,7 @@ const rejectMerchant = asyncHandler(async (req, res) => {
 });
 
 const allUsers = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query);
   const filter = {};
 
   if (req.query.role) filter.role = req.query.role;
@@ -346,37 +277,26 @@ const allUsers = asyncHandler(async (req, res) => {
     filter.isActive = req.query.isActive === "true";
   }
 
+  if (req.query.search) {
+    filter.$or = ["name", "email", "phone", "businessName"].map((field) => ({
+      [field]: contains(req.query.search),
+    }));
+  }
+
   const result = await authService.getAllUsers(filter, params);
   res.json(result);
 });
 
 const getMe = asyncHandler(async (req, res) => {
-  console.log("Authenticated User ID:", req.user.id); // Debugging log
   const user = await authService.getUserById(req.user.id);
   if (!user) {
     res.status(404);
     throw new Error("User not found");
   }
   res.json({
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
-    role: user.role,
-    isActive: user.isActive,
-    merchantStatus: user.merchantStatus,
-    businessName: user.businessName,
-    businessDescription: user.businessDescription,
-    businessAddress: user.businessAddress,
-    profileImage: user.profileImage,
-    addressLine1: user.addressLine1,
-    addressLine2: user.addressLine2,
-    city: user.city,
-    state: user.state,
-    postalCode: user.postalCode,
-    country: user.country,
-    billingAddress: user.billingAddress,
-    shippingAddress: user.shippingAddress,
+    ...toProfile(user),
+    roleName: req.user.roleName,
+    permissions: req.user.permissions,
   });
 });
 
@@ -389,7 +309,18 @@ const toggleUserActive = asyncHandler(async (req, res) => {
     throw new Error("isActive must be a boolean value");
   }
 
+  const target = await authService.getUserById(userId);
+  if (String(userId) === String(req.user.id)) {
+    res.status(400);
+    throw new Error("You cannot deactivate your own account");
+  }
+  if (["admin", "staff"].includes(target?.role) && req.user.role !== "admin") {
+    res.status(403);
+    throw new Error("Only an administrator can change a staff account");
+  }
+
   const user = await authService.updateUser(userId, { isActive });
+  if (user && !isActive) await authService.endAllSessions(userId);
   if (!user) {
     res.status(404);
     throw new Error("User not found");
@@ -427,6 +358,16 @@ const getUserStatus = asyncHandler(async (req, res) => {
   });
 });
 
+const changePassword = asyncHandler(async (req, res) => {
+  const { accessToken, refreshToken } = await authService.changePassword(
+    req.user.id,
+    req.body.currentPassword,
+    req.body.newPassword,
+  );
+  setTokenCookies(res, accessToken, refreshToken);
+  res.json({ message: "Password changed", accessToken, refreshToken });
+});
+
 const forgotPassword = asyncHandler(async (req, res) => {
   await passwordResetService.requestPasswordReset(req.body.email);
   res.json({
@@ -453,8 +394,7 @@ module.exports = {
   allUsers,
   getMe,
   updateMe,
-  updateUser,
-  deleteUser,
+  changePassword,
   toggleUserActive,
   getUserStatus,
 };

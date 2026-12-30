@@ -6,14 +6,11 @@ const {
   updateEvent,
   deleteEvent,
 } = require("../controllers/eventController");
-const {
-  protect,
-  merchantOrAdmin,
-} = require("../../middlewares/authMiddleware");
+const { protect, dashboardUser } = require("../../middlewares/authMiddleware");
 
 const router = express.Router();
 
-router.use(protect, merchantOrAdmin);
+router.use(protect, dashboardUser);
 
 router.get("/", getEvents);
 router.get("/:id", getEvent);

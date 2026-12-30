@@ -1,4 +1,6 @@
 const asyncHandler = require("express-async-handler");
+const { parseListOptions } = require("../../utils/query");
+const { hasPermission } = require("../../utils/permissions");
 const journalService = require("../services/journalService");
 
 const slugify = (value = "") =>
@@ -14,7 +16,7 @@ const ensureUniqueSlug = async (title, requestedSlug, currentId = null) => {
   let nextSlug = baseSlug;
   let suffix = 1;
 
-  while (true) {
+  for (;;) {
     const existing = await journalService.getJournalBySlug(nextSlug);
     if (!existing || String(existing._id) === String(currentId)) {
       return nextSlug;
@@ -42,15 +44,17 @@ const validatePayload = ({ title, content, coverImage }, isCreate = true) => {
 };
 
 const getAllJournals = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-publishedAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-publishedAt",
+  });
 
   const filter = journalService.buildSearchFilter({
-    isActive:
-      req.query.isActive !== undefined
+    // Drafts are only listed for people who can edit them
+    isActive: !hasPermission(req.user, "content.manage")
+      ? true
+      : req.query.isActive !== undefined
         ? req.query.isActive === "true"
         : undefined,
     category: req.query.category || "",
@@ -63,7 +67,10 @@ const getAllJournals = asyncHandler(async (req, res) => {
 
 const getJournal = asyncHandler(async (req, res) => {
   const journal = await journalService.getJournalById(req.params.id);
-  if (!journal) {
+  if (
+    !journal ||
+    (!journal.isActive && !hasPermission(req.user, "content.manage"))
+  ) {
     res.status(404);
     throw new Error("Journal not found");
   }
@@ -73,7 +80,10 @@ const getJournal = asyncHandler(async (req, res) => {
 
 const getJournalBySlug = asyncHandler(async (req, res) => {
   const journal = await journalService.getJournalBySlug(req.params.slug);
-  if (!journal) {
+  if (
+    !journal ||
+    (!journal.isActive && !hasPermission(req.user, "content.manage"))
+  ) {
     res.status(404);
     throw new Error("Journal not found");
   }

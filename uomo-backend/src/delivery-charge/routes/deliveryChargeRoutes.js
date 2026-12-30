@@ -4,12 +4,22 @@ const {
   getDeliveryChargeSettings,
   updateDeliveryChargeSettings,
 } = require("../controllers/deliveryChargeController");
-const { protect, admin } = require("../../middlewares/authMiddleware");
+const { protect, can } = require("../../middlewares/authMiddleware");
 
 const router = express.Router();
 
 router.get("/", getDeliveryCharge);
-router.get("/settings", protect, admin, getDeliveryChargeSettings);
-router.put("/settings", protect, admin, updateDeliveryChargeSettings);
+router.get(
+  "/settings",
+  protect,
+  can("settings.manage"),
+  getDeliveryChargeSettings,
+);
+router.put(
+  "/settings",
+  protect,
+  can("settings.manage"),
+  updateDeliveryChargeSettings,
+);
 
 module.exports = router;

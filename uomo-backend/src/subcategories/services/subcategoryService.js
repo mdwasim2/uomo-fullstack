@@ -1,4 +1,6 @@
 const Subcategory = require("../../models/subcategoryModel");
+const Product = require("../../models/productModel");
+const httpError = require("../../utils/httpError");
 const { uploadImage, deleteImageByUrl } = require("../../utils/cloudinary");
 
 const listSubcategories = async (filter = {}, options = {}) => {
@@ -41,15 +43,31 @@ const updateSubcategory = async (id, payload) => {
     payload.image = await uploadImage(payload.image, "subcategories");
   }
 
-  return Subcategory.findByIdAndUpdate(id, payload, {
+  const updated = await Subcategory.findByIdAndUpdate(id, payload, {
     new: true,
     runValidators: true,
   }).lean();
+  // Products store the title, so a rename has to follow through
+  if (updated.title !== existing.title) {
+    await Product.updateMany(
+      { subcategory: existing.title },
+      { subcategory: updated.title },
+    );
+  }
+  return updated;
 };
 
 const deleteSubcategory = async (id) => {
   const existing = await Subcategory.findById(id);
   if (!existing) return null;
+
+  const inUse = await Product.countDocuments({ subcategory: existing.title });
+  if (inUse) {
+    throw httpError(
+      409,
+      `${inUse} ${inUse === 1 ? "product uses" : "products use"} this subcategory. Move them first.`,
+    );
+  }
 
   if (existing.image) {
     await deleteImageByUrl(existing.image);

@@ -13,7 +13,7 @@ const contactMessageSchema = new mongoose.Schema(
     source: { type: String, default: "contact-page", trim: true },
     status: {
       type: String,
-      enum: ["new", "read", "replied"],
+      enum: ["new", "read", "replied", "archived"],
       default: "new",
     },
   },

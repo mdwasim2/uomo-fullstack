@@ -3,10 +3,13 @@ const fs = require("fs");
 const https = require("https");
 const app = require("./app");
 const connectDB = require("./config/db");
+const { assertEnvironment } = require("./utils/env");
 const dns = require("dns");
 dns.setServers(["1.1.1.1", "1.0.0.1"]);
 const PORT = process.env.PORT || 5000;
 const SSL_ENABLED = process.env.SSL_ENABLED === "true";
+
+assertEnvironment();
 
 connectDB()
   .then(() => {

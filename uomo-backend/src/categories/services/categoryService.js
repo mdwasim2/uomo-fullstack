@@ -1,4 +1,7 @@
+const Subcategory = require("../../models/subcategoryModel");
 const Category = require("../../models/categoryModel");
+const Product = require("../../models/productModel");
+const httpError = require("../../utils/httpError");
 const { uploadImage, deleteImageByUrl } = require("../../utils/cloudinary");
 
 const normalizeSlotPosition = (value) => {
@@ -83,15 +86,35 @@ const updateCategory = async (id, payload) => {
     delete data.slotPosition;
   }
 
-  return Category.findByIdAndUpdate(id, data, {
+  const updated = await Category.findByIdAndUpdate(id, data, {
     new: true,
     runValidators: true,
   }).lean();
+  // Products store the title, so a rename has to follow through
+  if (updated.title !== existing.title) {
+    await Product.updateMany(
+      { category: existing.title },
+      { category: updated.title },
+    );
+  }
+  return updated;
 };
 
 const deleteCategory = async (id) => {
   const existing = await Category.findById(id);
   if (!existing) return null;
+
+  const inUse = await Product.countDocuments({ category: existing.title });
+  if (inUse) {
+    throw httpError(
+      409,
+      `${inUse} ${inUse === 1 ? "product uses" : "products use"} this category. Move them first.`,
+    );
+  }
+
+  if (await Subcategory.exists({ category: id })) {
+    throw httpError(409, "Delete this category's subcategories first");
+  }
 
   if (existing.image) {
     await deleteImageByUrl(existing.image);
@@ -100,7 +123,19 @@ const deleteCategory = async (id) => {
   return Category.findByIdAndDelete(id);
 };
 
+/** Save the order set in the dashboard; it replaces the older slot numbers. */
+const reorderCategories = async (ids) =>
+  Category.bulkWrite(
+    ids.map((id, index) => ({
+      updateOne: {
+        filter: { _id: id },
+        update: { $set: { displayOrder: index }, $unset: { slotPosition: 1 } },
+      },
+    })),
+  );
+
 module.exports = {
+  reorderCategories,
   listCategories,
   getCategoryById,
   createCategory,

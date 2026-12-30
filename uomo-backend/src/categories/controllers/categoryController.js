@@ -1,12 +1,13 @@
 const asyncHandler = require("express-async-handler");
+const { parseListOptions } = require("../../utils/query");
 const categoryService = require("../services/categoryService");
 
 const getAllCategories = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
   const filter = {};
 
   if (req.query.isActive !== undefined) {
@@ -33,7 +34,11 @@ const createCategory = asyncHandler(async (req, res) => {
 
   const categoryData = {
     ...req.body,
-    isActive: req.user.role === "admin" ? true : false, // Admin creates active, merchant creates inactive
+    // Suggestions from merchants wait for approval
+    isActive:
+      req.user.role === "merchant"
+        ? false
+        : req.body.isActive !== "false" && req.body.isActive !== false,
   };
 
   const category = await categoryService.createCategory(categoryData);
@@ -80,11 +85,11 @@ const approveCategory = asyncHandler(async (req, res) => {
 });
 
 const getPendingCategories = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
 
   const result = await categoryService.listCategories(
     { isActive: false },
@@ -93,7 +98,13 @@ const getPendingCategories = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+const reorderCategories = asyncHandler(async (req, res) => {
+  await categoryService.reorderCategories(req.body.ids);
+  res.json({ message: "Order saved" });
+});
+
 module.exports = {
+  reorderCategories,
   getAllCategories,
   getCategory,
   createCategory,
