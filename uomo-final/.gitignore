@@ -1,0 +1,15 @@
+.next
+node_modules
+
+
+# build
+dist
+build
+
+# logs
+*.log
+
+# misc
+.DS_Store
+.vscode
+.idea
