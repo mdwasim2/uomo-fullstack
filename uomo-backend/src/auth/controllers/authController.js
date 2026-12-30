@@ -1,9 +1,7 @@
 const asyncHandler = require("express-async-handler");
 const authService = require("../services/authService");
 const { parseListOptions, contains } = require("../../utils/query");
-const {
-  notify,
-} = require("../../notifications/services/notificationService");
+const { notify } = require("../../notifications/services/notificationService");
 const passwordResetService = require("../services/passwordResetService");
 
 /** The account as its owner sees it. */

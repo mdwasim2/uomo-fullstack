@@ -6,7 +6,7 @@ const getAllCategories = asyncHandler(async (req, res) => {
   const params = parseListOptions(req.query, {
     limit: 20,
     maxLimit: 1000,
-    sort: "-createdAt",
+    sort: "displayOrder title",
   });
   const filter = {};
 
@@ -88,7 +88,7 @@ const getPendingCategories = asyncHandler(async (req, res) => {
   const params = parseListOptions(req.query, {
     limit: 20,
     maxLimit: 1000,
-    sort: "-createdAt",
+    sort: "displayOrder title",
   });
 
   const result = await categoryService.listCategories(
