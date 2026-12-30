@@ -17,7 +17,7 @@ const SizeGuide = () => {
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className="cursor-pointer whitespace-nowrap border-b border-head texts_13_regular uppercase leading-4 text-head"
+        className="link_underline cursor-pointer whitespace-nowrap text-[13px] font-medium uppercase text-head"
       >
         Size Guide
       </button>

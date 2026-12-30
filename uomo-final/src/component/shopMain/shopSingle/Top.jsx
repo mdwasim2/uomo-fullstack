@@ -10,6 +10,8 @@ import AddToCart from "../addToCart/AddToCart";
 import ProductGallery from "./ProductGallery";
 import ProductAccordion from "./ProductAccordion";
 import SizeGuide from "./SizeGuide";
+import Stars from "@/component/reviews/Stars";
+import useProductReviews from "@/coustomHook/useProductReviews";
 import useAllProduct from "@/coustomHook/useAllProduct";
 import { productLayouts } from "@/helper/layoutVariants";
 import { Link } from "react-router-dom";
@@ -33,6 +35,8 @@ const Top = ({ product, layout = productLayouts[1] }) => {
     (state) => state.removeFromWishlist,
   );
   const productId = product?._id || product?.id;
+  const { data: reviewData } = useProductReviews(productId);
+  const reviewCount = reviewData?.total || 0;
   const isLiked = useWishlistStore((state) =>
     state.wishlistItems.some((i) => i.id === productId),
   );
@@ -135,6 +139,11 @@ const Top = ({ product, layout = productLayouts[1] }) => {
   const position = allProducts.findIndex((item) => item.id === productId);
   const previousProduct = position > 0 ? allProducts[position - 1] : null;
   const nextProduct = position >= 0 ? allProducts[position + 1] : null;
+
+  // These galleries fill their column; the others bring their own width
+  const isColumnGallery =
+    !layout.stacked &&
+    ["left", "right", "bottom", "slider"].includes(layout.gallery);
 
   const handleShare = async () => {
     const url = `${window.location.origin}/shop-single/${product?.slug || productId}`;
@@ -263,10 +272,12 @@ const Top = ({ product, layout = productLayouts[1] }) => {
 
       <Container>
         <div
-          className={`flex flex-col gap-y-8 xl:gap-x-15 ${layout.stacked ? "" : layout.reverse ? "xl:flex-row-reverse xl:justify-between" : "xl:flex-row"}`}
+          className={`flex flex-col gap-y-8 xl:gap-x-[70px] ${layout.stacked ? "" : layout.reverse ? "xl:flex-row-reverse xl:justify-between" : "xl:flex-row"}`}
         >
           {/* Left Side: Images */}
-          <div className="min-w-0">
+          <div
+            className={`min-w-0 ${isColumnGallery ? "xl:w-[57%] xl:shrink-0" : ""}`}
+          >
             <ProductGallery
               images={galleryImages}
               title={product?.title}
@@ -280,8 +291,13 @@ const Top = ({ product, layout = productLayouts[1] }) => {
           >
             <div className="hidden xl:flex justify-between items-center mb-10">
               <h4 className="texts_14_medium text-head">
-                {" "}
-                <Link to={"/"}>HOME </Link>/ THE SHOP
+                <Link to={"/"} className="link_underline">
+                  HOME
+                </Link>{" "}
+                /{" "}
+                <Link to={"/shop"} className="link_underline">
+                  THE SHOP
+                </Link>
               </h4>
               <div className="flex gap-x-6">
                 {previousProduct && (
@@ -289,7 +305,8 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                     to={`/shop-single/${previousProduct.slug}`}
                     className="flex items-center gap-x-1 texts_14_medium text-head"
                   >
-                    <GrFormPrevious /> PREV
+                    <GrFormPrevious size={18} />
+                    <span className="link_underline">PREV</span>
                   </Link>
                 )}
                 {nextProduct && (
@@ -297,36 +314,45 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                     to={`/shop-single/${nextProduct.slug}`}
                     className="flex items-center gap-x-1 texts_14_medium text-head"
                   >
-                    NEXT <MdNavigateNext />
+                    <span className="link_underline">NEXT</span>
+                    <MdNavigateNext size={18} />
                   </Link>
                 )}
               </div>
             </div>
 
-            <h3 className="text-xl xl:head_26_regular font-normal text-head">
+            <h1 className="text-xl xl:text-[26px] xl:leading-[31px] font-medium text-head">
               {product?.title}
-            </h3>
-            <h4 className="text-[22px] font-medium text-head mt-2">
+            </h1>
+            <div className="mt-2 flex items-center gap-x-4">
+              <Stars value={reviewData?.averageRating || 0} size={11} />
+              <span className="texts_14_regular text-second">
+                {reviewCount
+                  ? `${reviewCount} ${reviewCount === 1 ? "review" : "reviews"}`
+                  : "No reviews yet"}
+              </span>
+            </div>
+            <p className="text-[22px] font-medium text-head mt-2">
               {formatBDT(displayPrice)}
-            </h4>
+            </p>
 
             {hasHtmlDescription ? (
               <div
-                className="texts_14_regular text-head max-w-125 leading-6 pt-4 lg:pt-6.25"
+                className="rich_text texts_14_regular text-head line-clamp-3 leading-6 mt-4 lg:mt-6.25"
                 dangerouslySetInnerHTML={{ __html: product?.description || "" }}
               />
             ) : (
-              <p className="texts_14_regular text-head max-w-125 leading-6 pt-4 lg:pt-6.25">
+              <p className="texts_14_regular text-head line-clamp-3 leading-6 mt-4 lg:mt-6.25">
                 {product?.description}
               </p>
             )}
 
             {(variantSizes.length > 0 || variantColors.length > 0) && (
-              <div className="pt-4 lg:pt-6 space-y-4">
+              <div className="pt-5 lg:pt-8 space-y-5">
                 {variantSizes.length > 0 && (
                   <div className="flex items-center justify-between gap-x-6">
-                    <div className="flex items-center gap-x-3 flex-wrap">
-                      <p className="texts_13_regular text-head uppercase">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <p className="texts_14_medium text-head uppercase w-[78px]">
                         Sizes
                       </p>
                       {availableSizes.map((size) => {
@@ -335,14 +361,16 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                           <button
                             key={size}
                             type="button"
+                            aria-pressed={active}
+                            data-tooltip={size}
                             onClick={() => {
                               setSelectedSize(size);
                               setVariantError("");
                             }}
-                            className={`h-7 min-w-[28px] px-2 border texts_13_regular uppercase transition-colors ${
+                            className={`relative h-[30px] min-w-[36px] px-3 border bg-white texts_14_regular text-head uppercase cursor-pointer transition-colors duration-150 ${
                               active
-                                ? "bg-head text-white border-head"
-                                : "border-footer text-[#767676] hover:border-head hover:text-head"
+                                ? "border-head"
+                                : "border-footer hover:border-head"
                             }`}
                           >
                             {size}
@@ -355,8 +383,8 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                 )}
 
                 {variantColors.length > 0 && (
-                  <div className="flex items-center gap-x-3 flex-wrap">
-                    <p className="texts_13_regular text-head uppercase">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <p className="texts_14_medium text-head uppercase w-[78px]">
                       Color
                     </p>
                     {variantColors.map((color) => {
@@ -365,7 +393,9 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                         <button
                           key={color}
                           type="button"
-                          title={color}
+                          aria-label={color}
+                          aria-pressed={active}
+                          data-tooltip={color}
                           onClick={() => {
                             setSelectedColor(color);
                             const nextSizes = getSizesForColor(color);
@@ -374,13 +404,19 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                             }
                             setVariantError("");
                           }}
-                          className={`h-4 w-4 rounded-full border-2 transition-all ${
+                          className={`relative flex h-7 w-7 items-center justify-center rounded-full border-2 cursor-pointer transition-colors duration-300 ${
                             active
-                              ? "ring-2 ring-[#d1d5db] border-white"
-                              : "border-white hover:ring-2 hover:ring-[#e5e7eb]"
+                              ? "border-head"
+                              : "border-transparent hover:border-head"
                           }`}
-                          style={{ backgroundColor: resolveColorValue(color) }}
-                        />
+                        >
+                          <span
+                            className="h-4 w-4 rounded-full border border-black/10"
+                            style={{
+                              backgroundColor: resolveColorValue(color),
+                            }}
+                          />
+                        </button>
                       );
                     })}
                   </div>
@@ -396,23 +432,27 @@ const Top = ({ product, layout = productLayouts[1] }) => {
             {/* Buttons Container */}
             <div className="flex items-center gap-x-2.5 lg:gap-x-5 my-6 lg:my-8">
               {/* Quantity Selector */}
-              <div className="w-[100px] lg:w-[125px] h-12 lg:h-[60px] border border-[#e4e4e4] flex items-center justify-between px-3 lg:px-5 shrink-0">
+              <div className="w-[100px] lg:w-[116px] h-12 lg:h-[60px] border-2 border-footer flex items-center justify-between px-3 lg:px-5 shrink-0">
                 <button
+                  type="button"
+                  aria-label="Decrease quantity"
                   onClick={handleMinus}
-                  className="cursor-pointer text-xl text-[#767676] hover:text-black transition-colors"
+                  className="cursor-pointer text-base text-head hover:text-second transition-colors"
                 >
                   -
                 </button>
                 <span className="text-head font-medium">{count}</span>
                 <button
+                  type="button"
+                  aria-label="Increase quantity"
                   onClick={handlePlus}
-                  className="cursor-pointer text-xl text-[#767676] hover:text-black transition-colors"
+                  className="cursor-pointer text-base text-head hover:text-second transition-colors"
                 >
                   +
                 </button>
               </div>
               <button
-                className="h-12 lg:w-[280px] lg:h-[60px] bg-head text-white text-[12px] lg:texts_14_medium tracking-widest cursor-pointer uppercase px-10 lg:px-0 disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-12 lg:w-[280px] lg:h-[60px] bg-head text-white text-[14px] font-medium transition-colors duration-150 hover:bg-black cursor-pointer uppercase px-10 lg:px-0 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={handleShow}
                 disabled={isOutOfStock}
               >
@@ -424,7 +464,7 @@ const Top = ({ product, layout = productLayouts[1] }) => {
             <div className="flex gap-x-8 lg:pb-8">
               <button
                 onClick={handleWishlist}
-                className="text-head text-[13px] font-medium flex items-center gap-x-2 uppercase relative after:content-[''] after:absolute after:left-0 after:-bottom-1 after:w-[80%] after:border-b-2 after:border-head cursor-pointer"
+                className="link_underline text-head text-[14px] font-medium flex items-center gap-x-2.5 uppercase cursor-pointer"
               >
                 {isLiked ? (
                   <FaHeart className="text-red-500" />
@@ -436,7 +476,7 @@ const Top = ({ product, layout = productLayouts[1] }) => {
               <button
                 type="button"
                 onClick={handleShare}
-                className="text-head text-[13px] font-medium flex items-center gap-x-2 uppercase cursor-pointer"
+                className="link_underline text-head text-[14px] font-medium flex items-center gap-x-2.5 uppercase cursor-pointer"
               >
                 <BsShare /> Share
               </button>
@@ -454,18 +494,14 @@ const Top = ({ product, layout = productLayouts[1] }) => {
                 </span>
               </h5>
               <h5 className="texts_13_regular text-[#767676]">
-                Categories:{" "}
+                CATEGORIES:{" "}
                 <span className="text-head">{product?.category}</span>
               </h5>
               <h5 className="texts_13_regular text-[#767676]">
-                Tags:{" "}
+                TAGS:{" "}
                 <span className="text-head">
                   {product?.tags?.length ? product.tags.join(", ") : "-"}
                 </span>
-              </h5>
-              <h5 className="texts_13_regular text-[#767676]">
-                Variants:{" "}
-                <span className="text-head">{variants.length || 0}</span>
               </h5>
             </div>
             {layout.details === "inline" && (

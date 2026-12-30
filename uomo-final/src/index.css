@@ -654,3 +654,80 @@ input:focus-visible {
 }
 
 /* Terms & Conditions */
+
+/* Short underline that grows from the left on hover */
+.link_underline {
+  position: relative;
+}
+
+.link_underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+  width: 0;
+  background-color: currentColor;
+  transition: width 0.3s ease;
+}
+
+.link_underline:hover::after,
+.link_underline:focus-visible::after {
+  width: 70%;
+}
+
+/* Dark label above an element, shown on hover: <button data-tooltip="Zoom"> */
+[data-tooltip]::before,
+[data-tooltip]::after {
+  position: absolute;
+  left: 50%;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s linear;
+}
+
+[data-tooltip]::before {
+  content: attr(data-tooltip);
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background-color: #222222;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 21px;
+  white-space: nowrap;
+}
+
+[data-tooltip]::after {
+  content: "";
+  bottom: 100%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-bottom-width: 0;
+  border-top-color: #222222;
+}
+
+@media (hover: hover) {
+  [data-tooltip]:hover::before,
+  [data-tooltip]:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Descriptions pasted into the editor carry inline fonts; use the site's own */
+.rich_text * {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+.rich_text :is(div, p, table) {
+  width: auto !important;
+  max-width: none !important;
+}
+
+.rich_text :is(div, p, span, h1, h2, h3, h4, h5, h6) {
+  background-color: transparent !important;
+}
