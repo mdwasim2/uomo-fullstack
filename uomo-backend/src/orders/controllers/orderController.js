@@ -63,7 +63,51 @@ const getOrder = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error("Order not found");
   }
+
+  const ownerId = String(order.user?._id || order.user || "");
+  if (req.user.role !== "admin" && ownerId !== String(req.user.id)) {
+    res.status(404);
+    throw new Error("Order not found");
+  }
   res.json(order);
+});
+
+const trackOrder = asyncHandler(async (req, res) => {
+  const orderId = String(req.body.orderId || "")
+    .trim()
+    .replace(/^#/, "")
+    .toLowerCase();
+  const email = String(req.body.email || "").trim();
+
+  // Customers see the last 8 characters of the id as their order number
+  if (!/^([0-9a-f]{8}|[0-9a-f]{24})$/.test(orderId) || !email) {
+    res.status(400);
+    throw new Error("Enter a valid order ID and billing email");
+  }
+
+  const order = await orderService.findOrderForTracking(orderId, email);
+  if (!order) {
+    res.status(404);
+    throw new Error("No order matches that ID and email");
+  }
+
+  // Unauthenticated route: leave out addresses and contact details
+  res.json({
+    id: order._id,
+    status: order.status,
+    paymentStatus: order.paymentStatus,
+    total: order.total,
+    deliveryCharge: order.deliveryCharge,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    items: order.items.map((item) => ({
+      name: item.product?.name || item.productName || "Product",
+      quantity: item.quantity,
+      price: item.price,
+      color: item.color,
+      size: item.size,
+    })),
+  });
 });
 
 const cartService = require("../../cart/services/cartService");
@@ -182,4 +226,4 @@ const updateOrder = asyncHandler(async (req, res) => {
   res.json(order);
 });
 
-module.exports = { listOrders, getOrder, createOrder, updateOrder };
+module.exports = { trackOrder, listOrders, getOrder, createOrder, updateOrder };

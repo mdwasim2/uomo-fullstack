@@ -19,6 +19,7 @@ const deliveryChargeRoutes = require("../delivery-charge/routes/deliveryChargeRo
 const newsletterRoutes = require("../newsletter/routes/newsletterRoutes");
 const contactRoutes = require("../contact/routes/contactRoutes");
 const partnerCompanyRoutes = require("../partner-companies/routes/partnerCompanyRoutes");
+const reviewRoutes = require("../reviews/routes/reviewRoutes");
 const uploadRoutes = require("./uploadRoutes");
 
 const router = express.Router();
@@ -43,6 +44,7 @@ router.use("/delivery-charge", deliveryChargeRoutes);
 router.use("/newsletter", newsletterRoutes);
 router.use("/contact", contactRoutes);
 router.use("/partner-companies", partnerCompanyRoutes);
+router.use("/reviews", reviewRoutes);
 router.use("/uploads", uploadRoutes);
 
 router.get("/", (req, res) => {

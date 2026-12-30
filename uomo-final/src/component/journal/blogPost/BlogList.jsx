@@ -139,16 +139,14 @@ const BlogList = () => {
           />
 
           {visibleItems < totalItems && (
-            <Link>
-              {" "}
+            <button type="button" onClick={handleLoadMore}>
               <Button
-                onClick={handleLoadMore}
                 className={
                   "texts_14_medium text-black hover:after:w-15 pt-4.25"
                 }
                 btnText={"SHOW MORE"}
               />
-            </Link>
+            </button>
           )}
         </div>
       </Container>

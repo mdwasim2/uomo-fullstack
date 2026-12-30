@@ -4,7 +4,7 @@ import lookBOne from "@/assets/images/feaureProducts.png";
 import lookBTwo from "@/assets/images/lookbookTwo.png";
 import React from "react";
 import Images from "@/component/common/Images";
-import Button from "@/component/common/Button";
+import { Link } from "react-router-dom";
 
 const LookBook = () => {
   return (
@@ -69,12 +69,14 @@ const LookBook = () => {
             />
           </div>
         </div>
-        <Button
-          className={
-            "left-1/2 -translate-x-1/2 mt-12.5 mb-[60px] lg:mb-24.75 relative after:absolute after:bottom-0 after:left-0 after:contant-[''] after:bg-head after:w-[60px] after:h-[2px]"
-          }
-          btnText={"SHOW MORE"}
-        />
+        <div className="mt-12.5 mb-[60px] text-center lg:mb-24.75">
+          <Link
+            to="/collection"
+            className="border-b-2 border-head pb-1 texts_14_medium text-head"
+          >
+            VIEW COLLECTIONS
+          </Link>
+        </div>
       </Container>
     </section>
   );

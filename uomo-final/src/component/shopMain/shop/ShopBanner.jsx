@@ -13,8 +13,10 @@ import ShopAllProdVirtual from "@/component/common/ShopAllProdVirtual";
 import useShortItem from "@/store/short";
 import useFilteredProducts from "@/coustomHook/useFilteredProducts";
 import useSearchingItems from "@/store/searchingItems";
+import useShopQueryFilters from "@/coustomHook/useShopQueryFilters";
 
 const ShopBanner = () => {
+  useShopQueryFilters();
   const searchValues = useSearchingItems((state) => state.searchValues);
 
   // for api and mamage RTQ

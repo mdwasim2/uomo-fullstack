@@ -73,6 +73,9 @@ const userSchema = new mongoose.Schema(
       default: () => ({}),
     },
     refreshToken: { type: String },
+    // SHA-256 of the emailed token, never the token itself
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
     // Indicates if the user account is active (admin can set inactive to disable login)
     isActive: { type: Boolean, default: true },
   },

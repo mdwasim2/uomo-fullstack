@@ -32,4 +32,27 @@ const updateOrder = async (id, payload) =>
     runValidators: true,
   }).lean();
 
-module.exports = { listOrders, getOrderById, createOrder, updateOrder };
+const findOrderForTracking = async (orderId, email) => {
+  const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const emailMatch = new RegExp(`^${escaped}$`, "i");
+
+  const orders = await Order.find({
+    $or: [
+      { "billingAddress.email": emailMatch },
+      { "guestCustomer.email": emailMatch },
+    ],
+  })
+    .populate("items.product", "name")
+    .sort("-createdAt")
+    .lean();
+
+  return orders.find((order) => String(order._id).endsWith(orderId)) || null;
+};
+
+module.exports = {
+  listOrders,
+  getOrderById,
+  createOrder,
+  updateOrder,
+  findOrderForTracking,
+};

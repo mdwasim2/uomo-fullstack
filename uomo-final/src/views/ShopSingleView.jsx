@@ -3,9 +3,7 @@
 import React from "react";
 import { useParams } from "react-router-dom";
 import NotFoundPage from "@/component/common/NotFoundPage";
-import Top from "@/component/shopMain/shopSingle/Top";
-import Tabs_desc from "@/component/shopMain/shopSingle/Tabs_desc";
-import Trend_product from "@/component/shopMain/shopSingle/Trend_product";
+import ProductDetails from "@/component/shopMain/shopSingle/ProductDetails";
 import ShopSingleSkeleton from "@/component/shopMain/shopSingle/ShopSingleSkeleton";
 import useProductBySlug from "@/coustomHook/useProductBySlug";
 
@@ -27,11 +25,7 @@ const ShopSingleView = () => {
   }
 
   return (
-    <>
-      <Top product={productItems} />
-      <Tabs_desc product={productItems} />
-      <Trend_product currentProduct={productItems} />
-    </>
+    <ProductDetails key={productItems.id} product={productItems} />
   );
 };
 

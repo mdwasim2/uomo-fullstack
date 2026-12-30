@@ -195,3 +195,58 @@ export const fetchStoreLocations = async (search = "") => {
   const data = await safeFetch(url, { next: { revalidate: 300 } });
   return data?.items ?? data ?? [];
 };
+
+/**
+ * Everything the home layout variants need, fetched together.
+ */
+export const fetchHomeVariantData = async () => {
+  const [
+    products,
+    topSelling,
+    limited,
+    categories,
+    banners,
+    springCollections,
+    journals,
+    partners,
+  ] = await Promise.all([
+    fetchHomeProducts(),
+    safeFetch(`${API}/products/top-selling?limit=12`, {
+      next: { revalidate: 300 },
+    }),
+    fetchLimitedEditions(),
+    fetchCategories(),
+    fetchBanners(),
+    fetchSpringCollections(),
+    fetchJournals(),
+    fetchPartnerCompanies(8),
+  ]);
+
+  const asArray = (value) => (Array.isArray(value) ? value : []);
+
+  // top-selling omits slug and variants, so look the products up in the full list
+  const byId = new Map(products.map((item) => [item.id, item]));
+  const topProducts = asArray(topSelling?.items)
+    .map((item) => byId.get(item._id))
+    .filter(Boolean);
+
+  const productImages = products.map((item) => item.thumbnail);
+  const images = [
+    ...asArray(banners).map((item) => item.bgImage),
+    ...productImages,
+  ].filter(Boolean);
+
+  return {
+    products,
+    topProducts,
+    limitedProducts: asArray(limited)
+      .map((item) => item?.product)
+      .filter((item) => item?._id)
+      .map(normalizeProduct),
+    categories: asArray(categories),
+    images,
+    springCollections: asArray(springCollections),
+    journals: asArray(journals),
+    partners: asArray(partners),
+  };
+};

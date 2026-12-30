@@ -1,5 +1,6 @@
-export const generateMetadata = ({ params }) => {
-  const slug = params?.slug ? String(params.slug) : "";
+export const generateMetadata = async ({ params }) => {
+  const { slug: rawSlug } = await params;
+  const slug = String(rawSlug || "");
   const title = slug
     ? `${slug.replace(/-/g, " ")} | Uomo`
     : "Product Details | Uomo";

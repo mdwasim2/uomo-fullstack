@@ -488,7 +488,58 @@ const getStoreLocationsApi = async ({ search = "", limit = 100 } = {}) => {
   return [];
 };
 
+// ── Reviews, tracking and password reset ──
+
+const getProductReviewsApi = async (productId) => {
+  const response = await backendInstance.get(`/reviews/product/${productId}`, {
+    params: { limit: 100 },
+  });
+  return response.data;
+};
+
+const getRecentReviewsApi = async () => {
+  const response = await backendInstance.get("/reviews/recent");
+  return response?.data?.items || [];
+};
+
+const createReviewApi = async (productId, { rating, comment }) => {
+  const response = await backendInstance.post(`/reviews/product/${productId}`, {
+    rating,
+    comment,
+  });
+  return response.data;
+};
+
+const trackOrderApi = async ({ orderId, email }) => {
+  const response = await backendInstance.post("/orders/track", {
+    orderId,
+    email,
+  });
+  return response.data;
+};
+
+const forgotPasswordApi = async (email) => {
+  const response = await backendInstance.post("/auth/forgot-password", {
+    email,
+  });
+  return response.data;
+};
+
+const resetPasswordApi = async ({ token, password }) => {
+  const response = await backendInstance.post(
+    `/auth/reset-password/${encodeURIComponent(token)}`,
+    { password },
+  );
+  return response.data;
+};
+
 export {
+  getProductReviewsApi,
+  getRecentReviewsApi,
+  createReviewApi,
+  trackOrderApi,
+  forgotPasswordApi,
+  resetPasswordApi,
   allProductThirty,
   allProuct,
   getProductBySlugApi,

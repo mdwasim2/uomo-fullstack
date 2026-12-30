@@ -8,6 +8,7 @@ const useCategory = create((set) => ({
         ? state.categories.filter((c) => c !== item)
         : [...state.categories, item],
     })),
+  setCategories: (items) => set(() => ({ categories: items })),
   clearCategories: () => set(() => ({ categories: [] })),
   // backward compat: used by navbar & collection components (sets a single category)
   setCategoryItem: (item) => set(() => ({ categories: item ? [item] : [] })),

@@ -1,4 +1,10 @@
 import allImages from "./imagesProvider";
+import {
+  blogLinks,
+  homeLinks,
+  productLinks,
+  shopLinks,
+} from "./layoutVariants";
 
 //for images
 const { addtocart } = allImages;
@@ -15,23 +21,11 @@ const navItems = [
     megaMenuData: [
       {
         title: "SHOP PAGES",
-        links: [
-          { name: "Default", link: "/shop" },
-          { name: "Topbar", link: "/shop" },
-          { name: "Collapse", link: "/shop" },
-          { name: "Simple", link: "/shop" },
-          { name: "Masonry", link: "/shop" },
-        ],
+        links: shopLinks,
       },
       {
         title: "PRODUCT PAGES",
-        links: [
-          { name: "Default", link: "/shop" },
-          { name: "Images Left", link: "/shop" },
-          { name: "Image Grid", link: "/shop" },
-          { name: "Image Slider", link: "/shop" },
-          { name: "Images Stacked", link: "/shop" },
-        ],
+        links: productLinks,
       },
       {
         title: "OTHER PAGES",
@@ -44,27 +38,6 @@ const navItems = [
           { name: "Order Tracking", link: "/cart/order-tracking" },
           { name: "Checkout", link: "/cart/shoping-and-checkout" },
           { name: "Checkout — 2 Columns", link: "/cart/shoping-and-checkout" },
-        ],
-      },
-      {
-        title: "ELEMENTS",
-        links: [
-          { name: "Accordion", link: "/shop" },
-          { name: "Pricing Table", link: "/shop" },
-          { name: "Google Maps", link: "/shop" },
-          { name: "Message Box", link: "/shop" },
-          { name: "Progress Bars", link: "/shop" },
-          { name: "Charts", link: "/shop" },
-          { name: "Icon Box", link: "/shop" },
-          { name: "Product Tabs", link: "/shop" },
-          { name: "Products Grid", link: "/shop" },
-          { name: "Tabs", link: "/shop" },
-          { name: "Video Players", link: "/shop" },
-          { name: "Team", link: "/shop" },
-          { name: "Buttons", link: "/shop" },
-          { name: "Testimonials", link: "/shop" },
-          { name: "Social Icons", link: "/shop" },
-          { name: "Blog Posts", link: "/elements/blog-posts" },
         ],
       },
     ],
@@ -80,34 +53,7 @@ const navItems = [
     megaMenuData: [
       {
         title: "BLOG STYLES",
-        links: [
-          { name: "Alternative", link: "/journal" },
-          { name: "Small images", link: "/journal" },
-          { name: "Blog chess", link: "/journal" },
-          { name: "Masonry grid", link: "/journal" },
-          { name: "Infinit scrolling", link: "/journal" },
-          { name: "With background", link: "/journal" },
-          { name: "Blog flat", link: "/journal" },
-          { name: "Default flat", link: "/journal" },
-          { name: "Blog mask", link: "/journal" },
-        ],
-      },
-      {
-        title: "SINGLE POST",
-        links: [
-          { name: "Standard Post", link: "/journal" },
-          { name: "Image Post", link: "/journal" },
-          { name: "Video Post", link: "/journal" },
-          { name: "Audio Post", link: "/journal" },
-          { name: "Gallery Post", link: "/journal" },
-        ],
-      },
-      {
-        title: "NAVIGATION",
-        links: [
-          { name: "Simple", link: "/journal" },
-          { name: "Image Background", link: "/journal" },
-        ],
+        links: blogLinks,
       },
     ],
   },
@@ -115,6 +61,16 @@ const navItems = [
   //   label: "LOOKBOOK",
   //   path: "/lookbook",
   // },
+  {
+    label: "LAYOUTS",
+    path: "/layouts",
+    layoutGroups: [
+      { title: "HOME", links: homeLinks },
+      { title: "SHOP", links: shopLinks },
+      { title: "PRODUCT", links: productLinks },
+      { title: "BLOG", links: blogLinks },
+    ],
+  },
   {
     label: "PAGES",
     path: "#",
@@ -126,6 +82,10 @@ const navItems = [
       { name: "Contact Us", link: "/contact" },
       { name: "Store Locator", link: "/store-locator" },
       { name: "FAQ", link: "/faq" },
+      { name: "Categories", link: "/categories" },
+      { name: "Lookbook", link: "/lookbook" },
+      { name: "Order Tracking", link: "/cart/order-tracking" },
+      { name: "Coming Soon", link: "/coming-soon" },
       { name: "Error Page", link: "/404" },
     ],
   },
@@ -134,11 +94,11 @@ const navItems = [
 const quickLinks = {
   title: "QUICKLINKS",
   links: [
-    { id: 1, name: "New Arrivals", link: "/new-arrivals" },
-    { id: 2, name: "Dresses", link: "/dresses" },
-    { id: 3, name: "Accessories", link: "/accessories" },
-    { id: 4, name: "Footwear", link: "/footwear" },
-    { id: 5, name: "Sweatshirt", link: "/sweatshirt" },
+    { id: 1, name: "New Arrivals", link: "/shop" },
+    { id: 2, name: "Dresses", link: "/shop" },
+    { id: 3, name: "Accessories", link: "/shop" },
+    { id: 4, name: "Footwear", link: "/shop" },
+    { id: 5, name: "Sweatshirt", link: "/shop" },
   ],
 };
 
@@ -308,7 +268,7 @@ const footerData = {
         { id: 3, name: "Find a Store", link: "/store-locator" },
         { id: 4, name: "Legal & Privacy", link: "/elements/terms" },
         { id: 5, name: "Contact", link: "/contact" },
-        { id: 6, name: "Gift Card", link: "#" },
+        { id: 6, name: "All Layouts", link: "/layouts" },
       ],
     },
   ],

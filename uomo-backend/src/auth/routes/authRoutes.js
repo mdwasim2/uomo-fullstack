@@ -14,6 +14,8 @@ const {
   updateMe,
   toggleUserActive,
   getUserStatus,
+  forgotPassword,
+  resetPassword,
 } = require("../controllers/authController");
 const { protect, admin } = require("../../middlewares/authMiddleware");
 
@@ -25,6 +27,8 @@ router.post("/register-merchant", registerMerchant);
 router.post("/login", login);
 router.post("/refresh", refreshToken);
 router.post("/logout", logout);
+router.post("/forgot-password", forgotPassword);
+router.post("/reset-password/:token", resetPassword);
 
 router.get("/allusers", protect, admin, allUsers);
 router.get("/me", protect, getMe);

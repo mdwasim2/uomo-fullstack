@@ -369,6 +369,54 @@ const NavbarLg = () => {
                         </div>
                       )}
 
+                    {/* for layouts */}
+                    {items.layoutGroups && hoverItems === items.label && (
+                      <div className="absolute left-0 top-full w-full bg-white shadow-[0_10px_25px_-10px_rgba(0,0,0,0.18)]">
+                        <Container>
+                          <div className="grid max-h-[calc(100vh-110px)] grid-cols-12 gap-8 overflow-y-auto border-t border-footer py-9">
+                            {items.layoutGroups.map((group) => (
+                              <div
+                                key={group.title}
+                                className={
+                                  group.title === "HOME"
+                                    ? "col-span-5"
+                                    : group.title === "BLOG"
+                                      ? "col-span-2"
+                                      : group.title === "SHOP"
+                                        ? "col-span-3"
+                                        : "col-span-2"
+                                }
+                              >
+                                <p className="texts_14_medium text-second pb-3">
+                                  {group.title}
+                                </p>
+                                <ul
+                                  className={
+                                    group.title === "HOME"
+                                      ? "columns-3"
+                                      : group.title === "SHOP"
+                                        ? "columns-2"
+                                        : ""
+                                  }
+                                >
+                                  {group.links.map((entry) => (
+                                    <li key={entry.link}>
+                                      <Link
+                                        to={entry.link}
+                                        className="block py-1.5 texts_14_regular text-head hover:underline"
+                                      >
+                                        {entry.name}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                        </Container>
+                      </div>
+                    )}
+
                     {/* for journal */}
 
                     {items.hasMegaMenu &&

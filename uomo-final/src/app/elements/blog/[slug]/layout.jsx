@@ -4,8 +4,9 @@ const toTitle = (value) =>
     .trim()
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
-export const generateMetadata = ({ params }) => {
-  const label = toTitle(params?.slug);
+export const generateMetadata = async ({ params }) => {
+  const { slug: rawSlug } = await params;
+  const label = toTitle(rawSlug);
   const title = label ? `${label} | Blog | Uomo` : "Blog Post | Uomo";
   const description =
     "Read Uomo journal stories, style inspiration, campaign highlights, and editorial updates.";

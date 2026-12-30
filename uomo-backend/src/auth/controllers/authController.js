@@ -1,5 +1,6 @@
 const asyncHandler = require("express-async-handler");
 const authService = require("../services/authService");
+const passwordResetService = require("../services/passwordResetService");
 
 const setTokenCookies = (res, accessToken, refreshToken) => {
   res.cookie("accessToken", accessToken, {
@@ -426,7 +427,21 @@ const getUserStatus = asyncHandler(async (req, res) => {
   });
 });
 
+const forgotPassword = asyncHandler(async (req, res) => {
+  await passwordResetService.requestPasswordReset(req.body.email);
+  res.json({
+    message: "If an account uses that email, a reset link is on its way.",
+  });
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  await passwordResetService.resetPassword(req.params.token, req.body.password);
+  res.json({ message: "Password updated. You can now log in." });
+});
+
 module.exports = {
+  forgotPassword,
+  resetPassword,
   register,
   registerMerchant,
   login,

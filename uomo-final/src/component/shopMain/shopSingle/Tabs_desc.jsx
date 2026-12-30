@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Container from "@/component/common/Container";
-import Images from "@/component/common/Images";
-import reviewOne from "@/assets/images/clientReviewsOne.png";
-import Add_review from "./Add_review";
+import ProductReviews from "@/component/reviews/ProductReviews";
+import useProductReviews from "@/coustomHook/useProductReviews";
 
 const Tabs_desc = ({ product }) => {
   const [activeTab, setActiveTab] = useState("description");
+  const { data: reviewData } = useProductReviews(product?._id || product?.id);
   const hasHtmlDescription = /<[^>]+>/.test(product?.description || "");
   const variants = Array.isArray(product?.variants)
     ? product.variants.filter(Boolean)
@@ -57,7 +57,7 @@ const Tabs_desc = ({ product }) => {
               : "after:w-0 hover:after:w-full after:bg-head"
           }`}
         >
-          REVIEWS ({product?.reviews?.length || 0})
+          REVIEWS ({reviewData?.total || 0})
         </button>
       </div>
 
@@ -198,43 +198,8 @@ const Tabs_desc = ({ product }) => {
 
           {/* REVIEWS CONTENT */}
           {activeTab === "reviews" && (
-            <div className="animate-fadeIn space-y-8">
-              <div className="border-b border-footer pb-5.75">
-                <h4 className="texts_16_medium text-head">Reviews</h4>
-
-                {product?.reviews?.map((review, index) => (
-                  <div key={index} className="mt-6.5">
-                    <div className="flex gap-x-4 md:gap-x-7.5 items-start md:items-center">
-                      <div className="flex-shrink-0 w-12 md:w-auto">
-                        <Images imgSrc={reviewOne} />
-                      </div>
-                      <div className="w-full">
-                        <div className="flex flex-col md:flex-row md:justify-between md:items-center w-full">
-                          <h5 className="texts_14_regular text-head">
-                            {review?.reviewerName}
-                          </h5>
-                          <div className="flex text-yellow-400 mt-1 md:mt-0">
-                            {[...Array(review?.rating)].map((_, i) => (
-                              <span key={i}>★</span>
-                            ))}
-                          </div>
-                        </div>
-                        <span className="texts_14_regular text-[#767676] block mt-1">
-                          {new Date(review?.date).toLocaleDateString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="pt-5 md:pl-21 texts_14_regular text-[#767676] w-full lg:w-210 leading-6">
-                      {review?.comment}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <Add_review />
+            <div className="animate-fadeIn">
+              <ProductReviews product={product} />
             </div>
           )}
         </Container>

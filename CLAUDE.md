@@ -26,8 +26,8 @@ The backend's CORS list (`src/app.js`) allows `localhost:3000`, `localhost:5174`
 
 The READMEs and `.env.example` are out of date here; these are the names the code reads.
 
-- Backend: `MONGO_URI` (required), `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (not `JWT_SECRET`; if unset they silently fall back to hardcoded strings), `CLOUDINARY_*`, `FRONTEND_URL`, `STRIPE_SECRET_KEY`, `SSLCOMMERZ_*`, `CURRENCY`, `INSIDE_DHAKA_CHARGE`, `OUTSIDE_DHAKA_CHARGE`, `SSL_ENABLED` with `SSL_KEY_PATH`/`SSL_CERT_PATH`
-- Storefront: `NEXT_PUBLIC_BACKEND_API_URL` (includes `/api`; not `NEXT_PUBLIC_API_URL`), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BACKEND_TIMEOUT_MS`, `NEXT_PUBLIC_FIREBASE_*`
+- Backend: `MONGO_URI` (required), `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (not `JWT_SECRET`; if unset they silently fall back to hardcoded strings), `CLOUDINARY_*`, `FRONTEND_URL`, `STRIPE_SECRET_KEY`, `SSLCOMMERZ_*`, `CURRENCY`, `INSIDE_DHAKA_CHARGE`, `OUTSIDE_DHAKA_CHARGE`, `STOREFRONT_URL` (base of password reset links), `MAIL_FROM` with `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` (without them reset links are only logged in development, and the endpoint returns 503 otherwise), `SSL_ENABLED` with `SSL_KEY_PATH`/`SSL_CERT_PATH`
+- Storefront: `NEXT_PUBLIC_BACKEND_API_URL` (includes `/api`; not `NEXT_PUBLIC_API_URL`), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BACKEND_TIMEOUT_MS`, `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_LAUNCH_DATE` (optional countdown on `/coming-soon`)
 - Dashboard: `VITE_API_BASE_URL` (includes `/api`)
 
 Both frontends default to `http://localhost:5000/api`.
@@ -37,11 +37,13 @@ Both frontends default to `http://localhost:5000/api`.
 Each feature is a folder in `src/` with `routes/`, `controllers/` and `services/`. Models are shared in `src/models/`, and routers are mounted in `src/routes/index.js`, which is the accurate list of API prefixes (the README's is not; for example, uploads are at `/api/uploads`).
 
 - **Controllers** are wrapped in `express-async-handler`. They parse the query/body, set `res.status(...)` and then throw. **Services** own Mongoose and Cloudinary work.
-- **Errors**: `errorHandler` uses `err.statusCode`, then a status already set on `res`, then 500. A plain `throw new Error()` in a service therefore returns 500, even for cases like invalid credentials; set `error.statusCode` when throwing from a service.
+- **Errors**: `errorHandler` uses `err.statusCode`, then a status already set on `res`, then 500. A plain `throw new Error()` in a service therefore returns 500, even for cases like invalid credentials; use `utils/httpError.js` when throwing from a service.
 - **Responses** are raw documents, and lists are typically `{ items, total, page, limit }`. The `buildApiResponse` envelope in `utils/apiUtils.js` is unused.
 - **Images**: multer keeps uploads in memory, controllers put the files on `req.body`, and services pass them to `uploadImage` in `utils/cloudinary.js`, which also accepts existing Cloudinary URLs. Services delete replaced images from Cloudinary.
 - **Roles** are `user`, `merchant` and `admin`. Middleware in `authMiddleware.js`: `protect`, `admin`, `merchant` and `merchantOrAdmin` (both require an approved merchant), and `optionalProtect` (used for guest checkout).
 - **Products**: variants are a separate `Variant` collection referenced by ID, so the `variants.size` and `variants.color` filters in `getAllProducts` cannot match. On create, `brand` is sent as a brand ID, must be approved, and is stored as the brand's name.
+- **Reviews** are a separate `Review` collection, one per user and product; posting again updates it. `isVerifiedPurchase` is set from the user's orders.
+- **Order tracking** (`POST /api/orders/track`) is unauthenticated and matches the order ID, or its last 8 characters, with the billing email. Keep addresses and contact details out of its response.
 - **Orders and payments**: the storefront checks out through `POST /api/orders`. The Stripe and SSLCommerz endpoints in `src/payments` are not called by the storefront, and the SSLCommerz callback URLs have no matching routes.
 
 ## Authentication across apps
@@ -59,7 +61,8 @@ The app was migrated from Vite + React Router, and the later half of its README 
 
 - **Routing**: `next.config.mjs` aliases `react-router-dom` to `src/lib/router-compat.jsx`, which implements `Link`, `NavLink`, `useNavigate`, `useLocation` and `useParams` on Next navigation. The alias is webpack-only, which is why the scripts pass `--webpack`. `Outlet` renders nothing; use Next layouts.
 - **Pages** in `src/app/**/page.jsx` are thin and render components from `src/component/` (feature UI) or `src/views/`. shadcn primitives live in `src/components/ui`. Metadata goes in each route's `layout.jsx`.
-- **Next 16 params**: `params` is a Promise. The existing `generateMetadata` functions read it synchronously and so fall back to generic titles; await it in new code.
+- **Next 16 params**: `params` is a Promise in pages, layouts and `generateMetadata`, so await it.
+- **Layout variants** (`/home/2-22`, `/shop/1-11`, `/product-layouts/1-11`, `/blog/1-3`, listed at `/layouts`) are defined as data in `src/helper/layoutVariants.js` and drawn by shared renderers: `component/homeVariants/`, `views/ShopVariantView.jsx`, `ProductGallery.jsx` with `Top.jsx`, and `BlogVariant.jsx`. Add an entry there instead of a new page. They are `noindex`. Real product pages use product layout 1.
 - **Data** has two paths. `src/api/serverFetch.js` is for server components (`fetch` with ISR, returns empty results on failure); the home page uses it. `src/api/apiInstans.js`, wrapped by React Query hooks in `src/coustomHook/`, is for the client. Each has its own copy of the product normalizer (`_id` to `id`, `name` to `title`, first image to `thumbnail`), so change both together.
 - In `src/api/axios.js`, `backendInstance` is the real API. `instance` points at dummyjson.com and is left over from the prototype.
 - **Shop filtering is client-side**: up to 1000 products are fetched, then `useFilteredProducts` applies search, filters and sorting from one small Zustand store per filter in `src/store/`.
