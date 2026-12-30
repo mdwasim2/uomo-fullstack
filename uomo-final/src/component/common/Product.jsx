@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Images from "./Images";
-import { FaHeart } from "react-icons/fa6";
+import { FaHeart, FaRegHeart } from "react-icons/fa6";
 import { Link } from "react-router-dom";
 import useWishlistStore from "@/store/wishlist";
 import useCartStore from "@/store/cartSlice";
@@ -118,6 +118,11 @@ const Product = ({
 
   const resolvedImgSrc =
     imgSrc || product?.images?.[0] || product?.image || productFallback;
+
+  // Second photo, faded in on hover
+  const hoverImgSrc = product?.images?.find(
+    (src) => src && src !== resolvedImgSrc,
+  );
 
   const productLabel = product?.brand || catagory || product?.category || "";
   const productDetailKey = product?.slug || id || product?._id || "";
@@ -321,37 +326,52 @@ const Product = ({
         </div>
       )}
 
-      <div className="w-full h-fit relative group shadow-[0_4px_16px_rgba(99,102,241,0.15)]">
-        <div className="relative overflow-hidden bg-gray-100 aspect-[3/4]">
+      <div className="w-full h-fit relative group">
+        <div className="relative overflow-hidden bg-[#f5f5f5] aspect-[33/40]">
           <Images
-            className={
-              "w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-            }
+            className={`w-full h-full object-cover object-top ${
+              hoverImgSrc
+                ? ""
+                : "transition-transform duration-500 group-hover:scale-105"
+            }`}
             imgSrc={resolvedImgSrc}
             imgAlt={imgAlt || itemName || "product"}
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
           />
+          {hoverImgSrc && (
+            <Images
+              className="absolute inset-0 w-full h-full object-cover object-top opacity-0 transition-opacity duration-300 ease-linear group-hover:opacity-100"
+              imgSrc={hoverImgSrc}
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+            />
+          )}
           {/* Add To Cart Start */}
           <button
             type="button"
             onClick={handleAddToCart}
-            className="texts_14_medium text-white bg-head w-full pt-4 pb-2.5 text-center absolute bottom-0 lg:bottom-4 left-1/2 -translate-x-1/2 lg:opacity-0 lg:translate-y-[50%] lg:group-hover:opacity-100 lg:group-hover:translate-y-0 ease-in-out duration-500 whitespace-nowrap cursor-pointer"
+            className="absolute inset-x-2.5 bottom-2.5 h-10 lg:h-[51px] bg-white text-head text-[14px] lg:text-[16px] font-medium text-center whitespace-nowrap cursor-pointer transition-all duration-150 ease-in-out hover:bg-[#f1f1f1] lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
           >
             {added ? "ADDED" : "ADD TO CART"}
           </button>
           {/* Add To Cart End*/}
         </div>
         {/* Product Description Start */}
-        <div className="mt-3.5 px-5 pb-3">
+        <div className="mt-3.5 pb-3">
           <div className="flex justify-between items-center">
             <p className="texts_14_regular text-second">{productLabel}</p>
-            <div onClick={handleWishlist} className="cursor-pointer">
+            <button
+              type="button"
+              onClick={handleWishlist}
+              aria-label={isLiked ? "Remove from wishlist" : "Add to wishlist"}
+              aria-pressed={isLiked}
+              className="cursor-pointer px-1.5 text-second transition-colors duration-300 hover:text-head"
+            >
               {isLiked ? (
-                <FaHeart className="text-red cursor-pointer" size={14} />
+                <FaHeart className="text-red" size={16} />
               ) : (
-                <FaHeart className="text-second cursor-pointer" size={14} />
+                <FaRegHeart size={16} />
               )}
-            </div>
+            </button>
           </div>
           <Link to={`/shop-single/${productDetailKey}`}>
             <span className="texts_16_regular truncate text-head pt-0.5 line-clamp-2">

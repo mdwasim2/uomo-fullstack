@@ -11,10 +11,10 @@ const SkeletonBlock = ({ className = "" }) => (
 
 const ThumbnailStrip = () => (
   <div className="flex xl:flex-col gap-2.5 overflow-x-auto lg:overflow-visible">
-    {Array.from({ length: 5 }).map((_, index) => (
+    {Array.from({ length: 4 }).map((_, index) => (
       <SkeletonBlock
         key={index}
-        className="min-w-[60px] w-[60px] h-[60px] sm:min-w-[70px] sm:w-[70px] sm:h-[70px] xl:w-[80px] xl:h-[80px] shrink-0 rounded-none"
+        className="w-[70px] h-[70px] xl:w-[104px] xl:h-[104px] shrink-0 rounded-none"
       />
     ))}
   </div>
@@ -33,13 +33,13 @@ const ShopSingleSkeleton = () => {
   return (
     <section className="relative mb-6 mt-[100px] lg:mb-25 lg:mt-[125px]">
       <Container>
-        <div className="flex flex-col xl:flex-row gap-y-8 xl:gap-x-15">
-          <div className="flex flex-col-reverse xl:flex-row gap-2.5">
+        <div className="flex flex-col xl:flex-row gap-y-8 xl:gap-x-[70px]">
+          <div className="flex flex-col-reverse xl:flex-row gap-2.5 xl:w-[57%] xl:shrink-0">
             <ThumbnailStrip />
 
-            <div className="w-full xl:w-[570px] relative">
+            <div className="w-full min-w-0 xl:flex-1 relative">
               <div className="relative overflow-hidden bg-[#f5f5f5]">
-                <SkeletonBlock className="h-[420px] sm:h-[520px] xl:h-[640px] rounded-none" />
+                <SkeletonBlock className="aspect-square rounded-none" />
                 <SkeletonBlock className="absolute bottom-4 right-4 h-6 w-6 rounded sm:bottom-6 sm:right-6" />
               </div>
 

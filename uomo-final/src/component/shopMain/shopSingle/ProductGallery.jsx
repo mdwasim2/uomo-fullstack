@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MdNavigateNext } from "react-icons/md";
 import { GrFormPrevious } from "react-icons/gr";
+import { BsArrowsFullscreen } from "react-icons/bs";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
 import "swiper/css";
@@ -11,7 +12,7 @@ import "swiper/css/pagination";
 import Images from "@/component/common/Images";
 
 const arrowClass =
-  "absolute top-1/2 z-10 -translate-y-1/2 cursor-pointer rounded-full bg-white/90 p-2 text-head shadow-sm xl:p-3";
+  "absolute top-1/2 z-10 flex h-[45px] w-[45px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white text-head transition-all duration-300 hover:bg-footer disabled:cursor-default disabled:bg-white disabled:opacity-40";
 
 const Lightbox = ({ images, index, title, onChange, onClose }) => {
   const ref = useRef(null);
@@ -81,7 +82,7 @@ const ZoomImage = ({ src, title, onZoom, eager, className = "" }) => (
       imgSrc={src}
       imgAlt={title}
       priority={eager}
-      sizes="(min-width: 1280px) 570px, 100vw"
+      sizes="(min-width: 1280px) 675px, 100vw"
       className="h-full w-full object-cover"
     />
   </button>
@@ -103,7 +104,9 @@ const Main = ({ images, title, mode, onZoom }) => {
       {showThumbs && mode !== "left" ? null : showThumbs ? (
         <Thumbs {...{ images, title, active, swiper }} vertical />
       ) : null}
-      <div className="relative w-full min-w-0 xl:w-[570px]">
+      <div
+        className={`relative w-full min-w-0 ${mode === "left" || mode === "right" ? "xl:flex-1" : ""}`}
+      >
         <Swiper
           modules={[Pagination]}
           pagination={mode === "slider" ? { clickable: true } : false}
@@ -117,6 +120,7 @@ const Main = ({ images, title, mode, onZoom }) => {
                 title={title}
                 eager={index === 0}
                 onZoom={() => onZoom(index)}
+                className="aspect-square [&>img]:object-top"
               />
             </SwiperSlide>
           ))}
@@ -126,21 +130,32 @@ const Main = ({ images, title, mode, onZoom }) => {
             <button
               type="button"
               aria-label="Previous image"
+              disabled={active === 0}
               onClick={() => swiper?.slidePrev()}
-              className={`${arrowClass} left-3`}
+              className={`${arrowClass} left-3 xl:left-7`}
             >
               <GrFormPrevious size={20} />
             </button>
             <button
               type="button"
               aria-label="Next image"
+              disabled={active === images.length - 1}
               onClick={() => swiper?.slideNext()}
-              className={`${arrowClass} right-3`}
+              className={`${arrowClass} right-3 xl:right-7`}
             >
               <MdNavigateNext size={20} />
             </button>
           </>
         )}
+        <button
+          type="button"
+          aria-label={`Zoom ${title}`}
+          data-tooltip="Zoom"
+          onClick={() => onZoom(active)}
+          className="absolute bottom-3 right-3 z-10 flex h-[45px] w-[45px] cursor-pointer items-center justify-center rounded-full bg-white text-head transition-colors duration-300 hover:bg-footer xl:bottom-6 xl:right-6"
+        >
+          <BsArrowsFullscreen size={16} />
+        </button>
       </div>
       {showThumbs && mode !== "left" && (
         <Thumbs
@@ -154,7 +169,7 @@ const Main = ({ images, title, mode, onZoom }) => {
 
 const Thumbs = ({ images, title, active, swiper, vertical }) => (
   <div
-    className={`flex shrink-0 gap-2.5 overflow-x-auto ${vertical ? "xl:max-h-[760px] xl:flex-col xl:overflow-y-auto" : ""}`}
+    className={`flex shrink-0 gap-2.5 overflow-x-auto ${vertical ? "xl:max-h-[675px] xl:flex-col xl:overflow-y-auto" : ""}`}
   >
     {images.map((src, index) => (
       <button
@@ -163,12 +178,12 @@ const Thumbs = ({ images, title, active, swiper, vertical }) => (
         aria-label={`Show image ${index + 1} of ${title}`}
         aria-current={index === active}
         onClick={() => swiper?.slideTo(index)}
-        className={`h-[70px] w-[70px] shrink-0 cursor-pointer border-2 xl:h-[84px] xl:w-[84px] ${index === active ? "border-head" : "border-transparent"}`}
+        className={`h-[70px] w-[70px] shrink-0 cursor-pointer bg-[#f5f5f5] transition-opacity duration-300 xl:h-[104px] xl:w-[104px] ${index === active ? "opacity-100" : "opacity-50 hover:opacity-100"}`}
       >
         <Images
           imgSrc={src}
-          sizes="84px"
-          className="h-full w-full object-cover"
+          sizes="104px"
+          className="h-full w-full object-cover object-top"
         />
       </button>
     ))}
@@ -181,7 +196,7 @@ const ProductGallery = ({ images = [], title = "Product", mode = "left" }) => {
   // Repeated URLs would collide as React keys
   const list = [...new Set(images.filter(Boolean))];
   if (!list.length) {
-    return <div className="aspect-[3/4] w-full bg-[#f5f5f5] xl:w-[570px]" />;
+    return <div className="aspect-square w-full bg-[#f5f5f5]" />;
   }
 
   let content;

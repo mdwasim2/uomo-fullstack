@@ -23,11 +23,11 @@ const Tabs_desc = ({ product }) => {
 
   return (
     <div className="w-full">
-      <div className="flex flex-col sm:flex-row justify-center items-center sm:gap-x-10 xl:gap-x-19 gap-y-6 sm:gap-y-0 texts_16_medium text-[#767676]">
+      <div className="flex flex-col sm:flex-row justify-center items-center sm:gap-x-10 xl:gap-x-12.5 gap-y-6 sm:gap-y-0 texts_16_medium text-[#767676]">
         {/* DESCRIPTION Button */}
         <button
           onClick={() => setActiveTab("description")}
-          className={`relative hover:text-head after:content-[''] after:block after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:transition-all after:duration-300 ${
+          className={`relative cursor-pointer transition-colors hover:text-head after:content-[''] after:block after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:transition-all after:duration-300 ${
             activeTab === "description"
               ? "text-head after:w-full after:bg-head"
               : "after:w-0 hover:after:w-full after:bg-head"
@@ -39,7 +39,7 @@ const Tabs_desc = ({ product }) => {
         {/* ADDITIONAL INFORMATION Button */}
         <button
           onClick={() => setActiveTab("additional")}
-          className={`relative hover:text-head after:content-[''] after:block after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:transition-all after:duration-300 ${
+          className={`relative cursor-pointer transition-colors hover:text-head after:content-[''] after:block after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:transition-all after:duration-300 ${
             activeTab === "additional"
               ? "text-head after:w-full after:bg-head"
               : "after:w-0 hover:after:w-full after:bg-head"
@@ -51,7 +51,7 @@ const Tabs_desc = ({ product }) => {
         {/* REVIEWS Button */}
         <button
           onClick={() => setActiveTab("reviews")}
-          className={`relative hover:text-head after:content-[''] after:block after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:transition-all after:duration-300 ${
+          className={`relative cursor-pointer transition-colors hover:text-head after:content-[''] after:block after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:transition-all after:duration-300 ${
             activeTab === "reviews"
               ? "text-head after:w-full after:bg-head"
               : "after:w-0 hover:after:w-full after:bg-head"
@@ -61,7 +61,7 @@ const Tabs_desc = ({ product }) => {
         </button>
       </div>
 
-      <div className={"px-4 md:px-20 xl:px-60 mt-8 md:mt-10 lg:mt-12.5"}>
+      <div className={"mx-auto max-w-[960px] mt-8 md:mt-10 lg:mt-12.5"}>
         <Container>
           {/* DESCRIPTION CONTENT */}
           {activeTab === "description" && (
@@ -70,13 +70,13 @@ const Tabs_desc = ({ product }) => {
                 <h5 className="texts_16_medium text-head">{product?.title}</h5>
                 {hasHtmlDescription ? (
                   <div
-                    className="texts_14_regular text-head w-full xl:w-232.5 leading-7.5 pt-6 lg:pt-11.25 text-justify lg:text-left"
+                    className="rich_text texts_14_regular text-head w-full leading-7.5 pt-6"
                     dangerouslySetInnerHTML={{
                       __html: product?.description || "",
                     }}
                   />
                 ) : (
-                  <p className="texts_14_regular text-head w-full xl:w-232.5 leading-7.5 pt-6 lg:pt-11.25 text-justify lg:text-left">
+                  <p className="texts_14_regular text-head w-full leading-7.5 pt-6">
                     {product?.description}
                   </p>
                 )}
@@ -86,7 +86,7 @@ const Tabs_desc = ({ product }) => {
                   <h4 className="texts_16_medium text-head">
                     Product Highlights
                   </h4>
-                  <div className="mt-6 lg:mt-10.75 space-y-3 lg:space-y-0">
+                  <div className="mt-5 space-y-1.5">
                     <div className="flex items-center gap-x-2.5">
                       <div className="h-1.5 w-1.5 bg-[#C4C4C4] rounded-full"></div>
                       <p className="texts_14_regular text-head">
@@ -109,7 +109,7 @@ const Tabs_desc = ({ product }) => {
                 </div>
                 <div className="">
                   <h4 className="texts_16_medium text-head">Availability</h4>
-                  <div className="mt-6 lg:mt-10.75 space-y-3 lg:space-y-0">
+                  <div className="mt-5 space-y-1.5">
                     <div className="flex items-start gap-x-2.5">
                       <p className="texts_14_regular text-head">
                         SKU: {product?.sku || "N/A"}
