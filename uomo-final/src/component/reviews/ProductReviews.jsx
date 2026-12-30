@@ -64,7 +64,7 @@ const ReviewForm = ({ productId, productName }) => {
           Your rating
         </legend>
         {[1, 2, 3, 4, 5].map((star) => (
-          <label key={star} className="cursor-pointer">
+          <label key={star} className="relative cursor-pointer">
             <input
               type="radio"
               name="rating"
