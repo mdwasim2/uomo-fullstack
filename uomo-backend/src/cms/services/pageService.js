@@ -47,9 +47,10 @@ const listPages = async ({ search, status }, { page, limit, skip, sort }) => {
   return { items, total, page, limit };
 };
 
+/** Unlisted pages open by link; the storefront leaves them out of its lists. */
 const listPublished = () =>
-  Page.find({ status: "published", isListed: { $ne: false } })
-    .select("title slug updatedAt")
+  Page.find({ status: "published" })
+    .select("title slug isListed updatedAt")
     .sort("title")
     .lean();
 

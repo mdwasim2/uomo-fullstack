@@ -100,6 +100,29 @@ describe("authentication", () => {
     assert.equal((await api("GET", "/auth/me", { token: forged })).status, 401);
   });
 
+  test("accounts without a phone do not clash when they are edited", async () => {
+    for (const name of ["one", "two"]) {
+      const { body } = await api("POST", "/auth/register", {
+        body: {
+          name,
+          email: `no-phone-${name}@example.com`,
+          password: PASSWORD,
+        },
+      });
+      const token = body.accessToken;
+      const saved = await api("PUT", "/auth/me", {
+        token,
+        body: { name, email: `no-phone-${name}@example.com`, phone: "" },
+      });
+      assert.equal(saved.status, 200);
+      const emptied = await api("PUT", "/auth/me", {
+        token,
+        body: { email: "" },
+      });
+      assert.equal(emptied.status, 400);
+    }
+  });
+
   test("two devices stay signed in, and refresh works from the body", async () => {
     const login = () =>
       api("POST", "/auth/login", {

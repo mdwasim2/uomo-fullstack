@@ -60,11 +60,36 @@ const findUserById = async (id) => User.findById(id).lean();
 
 const createUser = async (payload) => User.create(payload);
 
-const updateUser = async (id, payload) =>
-  User.findByIdAndUpdate(id, payload, {
-    new: true,
-    runValidators: true,
-  }).lean();
+const updateUser = async (id, payload) => {
+  const changes = { ...payload };
+  if ("email" in changes) changes.email = normalizeEmail(changes.email);
+  if ("phone" in changes) changes.phone = normalizePhone(changes.phone);
+
+  // Both are unique, so an empty one has to be removed: a stored "" would
+  // clash with the next account that has none
+  const emptied = ["email", "phone"].filter(
+    (key) => key in changes && !changes[key],
+  );
+  if (emptied.length) {
+    const user = await User.findById(id).select("email phone").lean();
+    const left = { ...user, ...changes };
+    if (!left.email && !left.phone) {
+      throw httpError(400, "Keep an email or a phone number on the account");
+    }
+    emptied.forEach((key) => delete changes[key]);
+  }
+
+  return User.findByIdAndUpdate(
+    id,
+    {
+      $set: changes,
+      ...(emptied.length && {
+        $unset: Object.fromEntries(emptied.map((key) => [key, 1])),
+      }),
+    },
+    { new: true, runValidators: true },
+  ).lean();
+};
 
 const registerUser = async (userData) => {
   const { name, password } = userData;

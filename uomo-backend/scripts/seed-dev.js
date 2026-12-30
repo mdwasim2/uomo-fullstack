@@ -147,7 +147,6 @@ const run = async () => {
     "bannerBg.png",
     "insideBlog.png",
     "singleBlog.png",
-    "hrithik.jpg",
     "ssd.png",
     "bannerRightImg.png",
   ]) {
@@ -261,7 +260,6 @@ const run = async () => {
     "productstwo",
     "womencollection",
     "mencollection",
-    "hrithik",
   ];
   const products = [];
   for (const [
@@ -441,7 +439,7 @@ const run = async () => {
       excerpt: "Demo post for development.",
       content: "<p>Demo post for development.</p>",
       category: "Style",
-      coverImage: [image.insideBlog, image.singleBlog, image.hrithik][index],
+      coverImage: [image.insideBlog, image.singleBlog, image.ssd][index],
       publishedAt: new Date(Date.now() - (index + 1) * 86400000),
     })),
   );

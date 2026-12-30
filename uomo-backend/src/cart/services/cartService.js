@@ -53,6 +53,11 @@ const getCartByUser = async (userId) => {
         ...item,
         variantId: variant?._id,
         price: Number(variant?.price) > 0 ? variant.price : item.product.price,
+        // null when stock is not tracked
+        stock:
+          item.product.trackInventory === false
+            ? null
+            : (variant || item.product).stock,
       };
     });
   return { ...cart, items, total: calculateTotal(items) };
