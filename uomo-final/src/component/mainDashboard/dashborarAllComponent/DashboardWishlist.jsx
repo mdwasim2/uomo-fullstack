@@ -1,87 +1,58 @@
 "use client";
 
+import { FiX } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import EmptyState from "@/component/common/EmptyState";
+import Images from "@/component/common/Images";
+import Price from "@/component/common/Price";
+import { productPath } from "@/lib/product";
 import useWishlistStore from "@/store/wishlist";
-import React from "react";
+import PageTitle from "../PageTitle";
 
 const DashboardWishlist = () => {
-  const wishlistItems = useWishlistStore((state) => state.wishlistItems);
-  console.log("wishlist store:", wishlistItems);
-
-  const removeFromWishlist = useWishlistStore(
-    (state) => state.removeFromWishlist,
-  );
-
-  const getImage = (item) => {
-    if (item.thumbnail) return item.thumbnail;
-    if (item.image) return item.image;
-    if (item.images?.length > 0) return item.images[0];
-    return "https://placehold.co/300x300/d1d5db/9ca3af";
-  };
+  const { wishlistItems, toggleWishlist } = useWishlistStore();
 
   return (
-    <div className="w-full pt-8 sm:pt-14 lg:pt-27 px-4 sm:px-6 lg:px-0">
+    <>
+      <PageTitle title="Wishlist" />
       {wishlistItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <p className="text-sm text-gray-400">Your wishlist is empty.</p>
-        </div>
+        <EmptyState
+          title="Nothing saved yet"
+          text="Press the heart on a product to keep it here."
+          to="/shop"
+          action="Shop all"
+        />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-[30px]">
+        <ul className="grid grid-cols-2 gap-x-3.5 gap-y-8 md:grid-cols-3 md:gap-x-7.5">
           {wishlistItems.map((item) => (
-            <div key={item.id} className="w-full group cursor-pointer">
-              {/* Image */}
-              <div className="relative overflow-hidden">
-                <img
-                  src={getImage(item)}
-                  alt={item.title || item.name}
-                  className="w-full object-cover"
+            <li key={item.id} className="relative">
+              <Link to={productPath(item)} className="group block">
+                <Images
+                  imgSrc={item.thumbnail}
+                  sizes="(min-width: 768px) 25vw, 50vw"
+                  className="aspect-[33/40] w-full bg-secondbg object-cover object-top"
                 />
-                {/* X button */}
-                <button
-                  onClick={() => removeFromWishlist(item.id)}
-                  className="absolute top-3 left-3 w-7 h-7 bg-white border border-gray-200 flex items-center justify-center text-gray-600 text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Info */}
-              <div className="flex items-start justify-between pt-2">
-                <div>
-                  <p className="text-[11px] text-gray-400 mb-[2px]">
-                    {item.category}
-                  </p>
-                  <p className="text-[12px] sm:text-sm text-gray-900 font-normal">
-                    {item.title || item.name}
-                  </p>
-                  <p className="text-[12px] sm:text-sm text-gray-900 mt-[2px]">
-                    BDT {item.price}
-                  </p>
-                </div>
-                <button
-                  onClick={() => removeFromWishlist(item.id)}
-                  className="text-red-400 hover:text-red-600 mt-1 shrink-0 transition-colors"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-4 h-4"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </div>
+                <span className="block truncate pt-3 texts_14_regular text-second">
+                  {item.category}
+                </span>
+                <span className="block truncate texts_16_regular text-head group-hover:text-red">
+                  {item.title}
+                </span>
+                <Price product={item} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => toggleWishlist(item)}
+                aria-label={`Remove ${item.title} from wishlist`}
+                className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center bg-white text-head hover:text-red"
+              >
+                <FiX size={18} />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </>
   );
 };
 

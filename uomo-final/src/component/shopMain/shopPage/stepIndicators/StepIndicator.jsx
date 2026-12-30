@@ -1,90 +1,34 @@
-"use client";
+import { Link } from "react-router-dom";
 
-import React from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-
-// ─── Step config ───────────────────────────────────────────────────────────────
-const steps = [
-  {
-    num: "01",
-    label: "SHOPPING BAG",
-    sub: "Manage Your Items List",
-    path: "/cart",
-  },
-  {
-    num: "02",
-    label: "SHIPPING AND CHECKOUT",
-    sub: "Checkout Your Items List",
-    path: "/cart/shoping-and-checkout",
-  },
-  {
-    num: "03",
-    label: "CONFIRMATION",
-    sub: "Review And Submit Your Order",
-    path: "/cart/order-recived",
-  },
+const STEPS = [
+  ["Cart", "/cart"],
+  ["Checkout", "/cart/shoping-and-checkout"],
+  ["Confirmation", null],
 ];
 
-// Derive which step index is active from the current URL
-const getStepIndex = (pathname) => {
-  if (pathname.includes("order-recived") || pathname.includes("order-tracking"))
-    return 2;
-  if (pathname.includes("shoping-and-checkout")) return 1;
-  return 0;
-};
-
-// ─── StepIndicator ─────────────────────────────────────────────────────────────
-const StepIndicator = () => {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const currentStep = getStepIndex(pathname);
-
-  return (
-    <div className="flex mb-6 sm:mb-8 lg:mb-10 border-b border-gray-200">
-      {steps.map((step, idx) => {
-        const isActive = idx === currentStep;
-
-        return (
-          <div
-            key={step.num}
-            onClick={() => navigate(step.path)}
-            style={{ flex: 1 }}
-            className="relative pb-3 sm:pb-4 lg:pb-5 transition-all duration-200 text-head cursor-pointer"
-          >
-            {/* Active / completed underline */}
-            {idx <= currentStep && (
-              <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-head" />
-            )}
-
-            <div className="flex items-baseline gap-1 lg:gap-2 hover:opacity-60 transition-opacity duration-200">
-              <span className="text-[13px] sm:text-[15px] lg:text-[18px] font-medium">
-                {step.num}
-              </span>
-              <span
-                className={`text-[13px] sm:text-[15px] lg:text-[18px] font-medium hidden sm:inline ${
-                  isActive ? "text-head" : "text-gray-400"
-                }`}
-              >
-                {step.label}
-              </span>
-              {/* mobile: short label */}
-              <span
-                className={`text-[11px] font-medium sm:hidden ${
-                  isActive ? "text-head" : "text-gray-400"
-                }`}
-              >
-                {step.label.split(" ")[0]}
-              </span>
-            </div>
-
-            <p className="text-[11px] sm:text-[12px] lg:text-[14px] text-second mt-1 ml-4 sm:ml-5 lg:ml-7 hidden sm:block">
-              {step.sub}
-            </p>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
+/** Where someone is on the way to an order; finished steps can be reopened. */
+const StepIndicator = ({ current }) => (
+  <ol className="mb-8 grid grid-cols-3 border-b border-footer lg:mb-10">
+    {STEPS.map(([label, path], index) => {
+      const canGoBack = index < current && current < 2;
+      return (
+        <li
+          key={label}
+          aria-current={index === current ? "step" : undefined}
+          className={`-mb-px border-b-2 pb-3 texts_16_medium lg:pb-4 ${index <= current ? "border-head" : "border-transparent"} ${index === current ? "text-head" : "text-second"}`}
+        >
+          <span className="mr-2 tabular-nums max-sm:hidden">0{index + 1}</span>
+          {canGoBack ? (
+            <Link to={path} className="hover:text-head">
+              {label}
+            </Link>
+          ) : (
+            label
+          )}
+        </li>
+      );
+    })}
+  </ol>
+);
 
 export default StepIndicator;

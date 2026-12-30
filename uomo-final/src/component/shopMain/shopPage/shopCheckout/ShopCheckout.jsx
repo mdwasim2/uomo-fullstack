@@ -1,1011 +1,481 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { FaAngleDown } from "react-icons/fa6";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import useCartStore from "@/store/cartSlice";
-import useAuthStore from "@/store/authSlice";
+import { useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { Link, useNavigate } from "react-router-dom";
+import { z } from "zod";
 import {
   createOrderApi,
-  getDeliveryChargeApi,
   registerUser,
+  startOnlinePaymentApi,
+  updateMeApi,
 } from "@/api/apiInstans";
+import { errorMessage } from "@/api/axios";
+import EmptyState from "@/component/common/EmptyState";
+import Field from "@/component/common/Field";
+import Images from "@/component/common/Images";
+import useHydrated from "@/coustomHook/useHydrated";
+import useQuote, { toOrderItems } from "@/coustomHook/useQuote";
+import { addressSchema, fromSavedAddress, toSavedAddress } from "@/lib/address";
+import { saveLastOrder } from "@/lib/lastOrder";
+import { formatBDT } from "@/lib/money";
+import { startSession } from "@/lib/session";
+import { usePublishedPages, useSettings } from "@/lib/settingsContext";
+import useAuthStore, { selectIsLoggedIn } from "@/store/authSlice";
+import useCartStore from "@/store/cartSlice";
+import AddressFields from "../AddressFields";
+import CouponForm from "../CouponForm";
+import PageShell from "../PageShell";
+import Totals from "../Totals";
 
-const bdDistricts = [
-  "Bagerhat",
-  "Bandarban",
-  "Barguna",
-  "Barishal",
-  "Bhola",
-  "Bogura",
-  "Brahmanbaria",
-  "Chandpur",
-  "Chattogram",
-  "Chuadanga",
-  "Cox's Bazar",
-  "Cumilla",
-  "Dhaka",
-  "Dinajpur",
-  "Faridpur",
-  "Feni",
-  "Gaibandha",
-  "Gazipur",
-  "Gopalganj",
-  "Habiganj",
-  "Jamalpur",
-  "Jashore",
-  "Jhalokati",
-  "Jhenaidah",
-  "Joypurhat",
-  "Khagrachhari",
-  "Khulna",
-  "Kishoreganj",
-  "Kurigram",
-  "Kushtia",
-  "Lakshmipur",
-  "Lalmonirhat",
-  "Madaripur",
-  "Magura",
-  "Manikganj",
-  "Meherpur",
-  "Moulvibazar",
-  "Munshiganj",
-  "Mymensingh",
-  "Naogaon",
-  "Narail",
-  "Narayanganj",
-  "Narsingdi",
-  "Natore",
-  "Netrokona",
-  "Nilphamari",
-  "Noakhali",
-  "Pabna",
-  "Panchagarh",
-  "Patuakhali",
-  "Pirojpur",
-  "Rajbari",
-  "Rajshahi",
-  "Rangamati",
-  "Rangpur",
-  "Satkhira",
-  "Shariatpur",
-  "Sherpur",
-  "Sirajganj",
-  "Sunamganj",
-  "Sylhet",
-  "Tangail",
-  "Thakurgaon",
-];
-
-const EMPTY_ADDRESS = {};
-
-// ─── Zod Schema ────────────────────────────────────────────────────────────────
 const schema = z
   .object({
-    firstName: z.string().min(1, "First name is required"),
-    lastName: z.string().optional(),
-    company: z.string().optional(),
-    country: z.string().min(1, "Country is required"),
-    streetAddress: z.string().min(1, "Street address is required"),
-    streetAddress2: z.string().optional(),
-    city: z.string().optional(),
-    postcode: z.string().optional(),
-    province: z.string().min(1, "District is required"),
-    phone: z.string().min(1, "Phone is required"),
-    email: z.union([z.literal(""), z.string().email("Invalid email address")]),
-    shippingFirstName: z.string().optional(),
-    shippingLastName: z.string().optional(),
-    shippingCompany: z.string().optional(),
-    shippingCountry: z.string().optional(),
-    shippingStreetAddress: z.string().optional(),
-    shippingStreetAddress2: z.string().optional(),
-    shippingCity: z.string().optional(),
-    shippingPostcode: z.string().optional(),
-    shippingProvince: z.string().optional(),
-    shippingPhone: z.string().optional(),
-    shippingEmail: z.union([
-      z.literal(""),
-      z.string().email("Invalid email address"),
-    ]),
-    accountPassword: z.string().optional(),
-    confirmAccountPassword: z.string().optional(),
-    orderNotes: z.string().optional(),
-    createAccount: z.boolean().optional(),
-    shipDifferent: z.boolean().optional(),
+    billing: addressSchema,
+    shipDifferent: z.boolean(),
+    // Checked below, and only when it is used
+    shipping: z.any(),
+    createAccount: z.boolean(),
+    password: z.string(),
+    saveAddress: z.boolean(),
+    orderNotes: z.string().trim().max(1000),
+    paymentMethod: z.string().min(1, "Choose how to pay"),
   })
-  .superRefine((data, ctx) => {
-    if (data.createAccount) {
-      if (!String(data.email || "").trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["email"],
-          message: "Email is required to create an account",
-        });
+  .superRefine((values, context) => {
+    const add = (path, message) =>
+      context.addIssue({ code: "custom", path, message });
+
+    if (values.shipDifferent) {
+      addressSchema
+        .safeParse(values.shipping)
+        .error?.issues.forEach((issue) =>
+          add(["shipping", ...issue.path], issue.message),
+        );
+    }
+    if (values.createAccount) {
+      if (!values.billing.email) {
+        add(["billing", "email"], "An account needs an email address");
       }
-
-      const password = String(data.accountPassword || "");
-      const confirmPassword = String(data.confirmAccountPassword || "");
-
-      if (!password.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["accountPassword"],
-          message: "Password is required to create an account",
-        });
-      } else if (password.length < 8) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["accountPassword"],
-          message: "Password must be at least 8 characters",
-        });
+      if (values.password.length < 8) {
+        add(["password"], "Use at least 8 characters");
       }
-
-      if (!confirmPassword.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["confirmAccountPassword"],
-          message: "Please confirm your password",
-        });
-      } else if (password !== confirmPassword) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["confirmAccountPassword"],
-          message: "Passwords do not match",
-        });
-      }
-    }
-
-    if (!data.shipDifferent) return;
-
-    if (!String(data.shippingFirstName || "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["shippingFirstName"],
-        message: "Shipping first name is required",
-      });
-    }
-
-    if (!String(data.shippingStreetAddress || "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["shippingStreetAddress"],
-        message: "Shipping street address is required",
-      });
-    }
-
-    if (!String(data.shippingProvince || "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["shippingProvince"],
-        message: "Shipping district is required",
-      });
-    }
-
-    if (!String(data.shippingPhone || "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["shippingPhone"],
-        message: "Shipping phone is required",
-      });
     }
   });
 
-// ─── Main ShopCheckout ─────────────────────────────────────────────────────────
-const ShopCheckout = () => {
+const sectionTitle = "pb-5 texts_18_medium text-head";
+const checkClass = "h-4 w-4 shrink-0 accent-head";
+
+const OrderLines = () => (
+  <ul className="space-y-4 border-b border-footer pb-5">
+    {useCartStore((state) => state.cartItems).map((item) => (
+      <li key={item.id} className="flex gap-4">
+        <Images
+          imgSrc={item.thumbnail}
+          sizes="56px"
+          className="h-[70px] w-[56px] shrink-0 bg-secondbg object-cover object-top"
+        />
+        <div className="min-w-0 flex-1 texts_14_regular text-head">
+          <p className="line-clamp-2">{item.title}</p>
+          <p className="text-second">
+            {[item.color, item.size, `Qty ${item.quantity}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <p className="tabular-nums texts_14_medium text-head">
+          {formatBDT(item.price * item.quantity)}
+        </p>
+      </li>
+    ))}
+  </ul>
+);
+
+const CheckoutForm = () => {
   const navigate = useNavigate();
-  const { user, accessToken, setAuth } = useAuthStore();
+  const { checkout } = useSettings();
+  const terms = usePublishedPages().find(({ slug }) => /^terms/.test(slug));
+  const user = useAuthStore((state) => state.user);
+  const isLoggedIn = useAuthStore(selectIsLoggedIn);
   const cartItems = useCartStore((state) => state.cartItems);
+  const couponCode = useCartStore((state) => state.couponCode);
   const resetCart = useCartStore((state) => state.resetCart);
-  const [paymentMethod, setPaymentMethod] = useState("bank");
   const [submitError, setSubmitError] = useState("");
-  const [deliveryInfo, setDeliveryInfo] = useState({
-    amount: 0,
-    zone: "outside_dhaka",
-    label: "Outside Dhaka",
-  });
-  const paymentOptions = [
-    {
-      value: "bank",
-      label: "Direct bank transfer",
-      description:
-        "Make your payment directly into our bank account. Please use your Order ID as the payment reference. Your order will not be shipped until the funds have cleared in our account.",
-    },
-    {
-      value: "cod",
-      label: "Cash on delivery",
-      description:
-        "Pay with cash when your order is delivered to your address.",
-    },
-  ];
+  // Stays on once the order exists, until the next page has opened
+  const [isLeaving, setIsLeaving] = useState(false);
 
-  const savedBilling = user?.billingAddress || EMPTY_ADDRESS;
-  const savedShipping = user?.shippingAddress || EMPTY_ADDRESS;
-
-  const hasSavedShippingAddress = Boolean(
-    String(savedShipping.streetAddress || "").trim(),
-  );
-
-  const isDifferentAddress =
-    hasSavedShippingAddress &&
-    JSON.stringify({
-      firstName: savedBilling.firstName || "",
-      lastName: savedBilling.lastName || "",
-      company: savedBilling.company || "",
-      country: savedBilling.country || "",
-      streetAddress: savedBilling.streetAddress || "",
-      streetAddress2: savedBilling.streetAddress2 || "",
-      city: savedBilling.city || "",
-      state: savedBilling.state || "",
-      postalCode: savedBilling.postalCode || "",
-      phone: savedBilling.phone || "",
-      email: savedBilling.email || "",
-    }) !==
-      JSON.stringify({
-        firstName: savedShipping.firstName || "",
-        lastName: savedShipping.lastName || "",
-        company: savedShipping.company || "",
-        country: savedShipping.country || "",
-        streetAddress: savedShipping.streetAddress || "",
-        streetAddress2: savedShipping.streetAddress2 || "",
-        city: savedShipping.city || "",
-        state: savedShipping.state || "",
-        postalCode: savedShipping.postalCode || "",
-        phone: savedShipping.phone || "",
-        email: savedShipping.email || "",
-      });
-
-  const initialValues = useMemo(
-    () => ({
-      firstName: savedBilling.firstName || user?.name?.split(" ")[0] || "",
-      lastName:
-        savedBilling.lastName ||
-        user?.name?.split(" ").slice(1).join(" ") ||
-        "",
-      company: savedBilling.company || "",
-      country: savedBilling.country || "BD",
-      streetAddress: savedBilling.streetAddress || user?.addressLine1 || "",
-      streetAddress2: savedBilling.streetAddress2 || user?.addressLine2 || "",
-      city: savedBilling.city || user?.city || "",
-      postcode: savedBilling.postalCode || user?.postalCode || "",
-      province: savedBilling.state || user?.state || "",
-      phone: savedBilling.phone || user?.phone || "",
-      email: savedBilling.email || user?.email || "",
-      shippingFirstName: savedShipping.firstName || "",
-      shippingLastName: savedShipping.lastName || "",
-      shippingCompany: savedShipping.company || "",
-      shippingCountry: savedShipping.country || "BD",
-      shippingStreetAddress: savedShipping.streetAddress || "",
-      shippingStreetAddress2: savedShipping.streetAddress2 || "",
-      shippingCity: savedShipping.city || "",
-      shippingPostcode: savedShipping.postalCode || "",
-      shippingProvince: savedShipping.state || "",
-      shippingPhone: savedShipping.phone || "",
-      shippingEmail: savedShipping.email || "",
-      accountPassword: "",
-      confirmAccountPassword: "",
-      orderNotes: "",
-      createAccount: false,
-      shipDifferent: isDifferentAddress,
-    }),
-    [user, savedBilling, savedShipping, isDifferentAddress],
-  );
+  const payments = checkout.payments.filter((payment) => payment.enabled);
+  const hasShipping = Boolean(user?.shippingAddress?.streetAddress);
 
   const {
     register,
     handleSubmit,
-    watch,
-    reset,
+    control,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: initialValues,
+    defaultValues: {
+      billing: fromSavedAddress(user?.billingAddress, user),
+      shipDifferent: hasShipping,
+      shipping: fromSavedAddress(
+        user?.shippingAddress,
+        hasShipping ? user : null,
+      ),
+      createAccount: false,
+      password: "",
+      saveAddress: !user?.billingAddress?.streetAddress,
+      orderNotes: "",
+      paymentMethod: payments[0]?.key || "",
+    },
   });
 
-  useEffect(() => {
-    reset(initialValues);
-  }, [initialValues, reset]);
+  const [shipDifferent, createAccount, paymentMethod, billing, shipping] =
+    useWatch({
+      control,
+      name: [
+        "shipDifferent",
+        "createAccount",
+        "paymentMethod",
+        "billing",
+        "shipping",
+      ],
+    });
+  const destination = shipDifferent ? shipping : billing;
+  // Coupons can be limited per customer, which the API checks by email
+  const [quoteEmail, setQuoteEmail] = useState(billing.email);
+  const quote = useQuote({
+    district: destination.province,
+    city: destination.city,
+    email: quoteEmail,
+  });
 
-  const watchedCity = watch("city");
-  const watchedProvince = watch("province");
-  const watchedCreateAccount = watch("createAccount");
-  const watchedShipDifferent = watch("shipDifferent");
-  const watchedShippingCity = watch("shippingCity");
-  const watchedShippingProvince = watch("shippingProvince");
+  if (!isLoggedIn && !checkout.guestCheckout) {
+    return (
+      <EmptyState
+        title="Log in to check out"
+        text="Your cart will be here when you come back."
+        to="/login-register?next=/cart/shoping-and-checkout"
+        action="Log in or register"
+      />
+    );
+  }
 
-  const subtotal = cartItems.reduce(
-    (acc, item) => acc + item.price * item.quantity,
-    0,
-  );
-  const deliveryCharge = Number(deliveryInfo?.amount || 0);
-  const total = subtotal + deliveryCharge;
-
-  useEffect(() => {
-    let isCancelled = false;
-
-    const activeCity = watchedShipDifferent ? watchedShippingCity : watchedCity;
-    const activeProvince = watchedShipDifferent
-      ? watchedShippingProvince
-      : watchedProvince;
-
-    if (!activeProvince) {
-      setDeliveryInfo({
-        amount: 0,
-        zone: "outside_dhaka",
-        label: "Outside Dhaka",
-      });
-      return undefined;
-    }
-
-    const fetchDeliveryCharge = async () => {
-      try {
-        const result = await getDeliveryChargeApi({
-          city: activeCity,
-          district: activeProvince,
-        });
-
-        if (isCancelled) return;
-
-        setDeliveryInfo({
-          amount: Number(result?.amount || 0),
-          zone: result?.zone || "outside_dhaka",
-          label: result?.label || "Outside Dhaka",
-        });
-      } catch (error) {
-        if (isCancelled) return;
-        setDeliveryInfo({
-          amount: 0,
-          zone: "outside_dhaka",
-          label: "Outside Dhaka",
-        });
-      }
-    };
-
-    fetchDeliveryCharge();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [
-    watchedCity,
-    watchedProvince,
-    watchedShipDifferent,
-    watchedShippingCity,
-    watchedShippingProvince,
-  ]);
-
-  const onSubmit = async (data) => {
-    if (!cartItems.length) {
-      setSubmitError("Your cart is empty.");
-      return;
-    }
-
+  const placeOrder = async (values) => {
+    setSubmitError("");
     try {
-      setSubmitError("");
-
-      let registeredUser = user;
-      let activeCustomerType = accessToken ? "registered" : "guest";
-
-      if (!accessToken && data.createAccount) {
-        const createdAccount = await registerUser({
-          name: [data.firstName, data.lastName]
-            .filter(Boolean)
-            .join(" ")
-            .trim(),
-          email: data.email,
-          password: data.accountPassword,
-        });
-
-        registeredUser = {
-          id: createdAccount.id,
-          name: createdAccount.name,
-          email: createdAccount.email,
-          phone: createdAccount.phone,
-          role: "user",
-        };
-
-        setAuth({
-          user: registeredUser,
-          accessToken: createdAccount.accessToken,
-          refreshToken: createdAccount.refreshToken,
-        });
-
-        activeCustomerType = "registered";
+      let accountExists = isLoggedIn;
+      if (!isLoggedIn && values.createAccount) {
+        const { firstName, lastName, email } = values.billing;
+        await startSession(
+          await registerUser({
+            name: `${firstName} ${lastName}`.trim(),
+            email,
+            password: values.password,
+          }),
+        );
+        accountExists = true;
       }
 
-      const billingAddress = {
-        firstName: data.firstName || "",
-        lastName: data.lastName || "",
-        company: data.company || "",
-        country: data.country || "",
-        streetAddress: data.streetAddress || "",
-        streetAddress2: data.streetAddress2 || "",
-        city: data.city || "",
-        province: data.province || "",
-        postcode: data.postcode || "",
-        phone: data.phone || "",
-        email: data.email || "",
-      };
-
-      const shippingAddressDetails = data.shipDifferent
-        ? {
-            firstName: data.shippingFirstName || "",
-            lastName: data.shippingLastName || "",
-            company: data.shippingCompany || "",
-            country: data.shippingCountry || "",
-            streetAddress: data.shippingStreetAddress || "",
-            streetAddress2: data.shippingStreetAddress2 || "",
-            city: data.shippingCity || "",
-            province: data.shippingProvince || "",
-            postcode: data.shippingPostcode || "",
-            phone: data.shippingPhone || "",
-            email: data.shippingEmail || "",
-          }
-        : { ...billingAddress };
-
-      const shippingAddress = [
-        shippingAddressDetails.streetAddress,
-        shippingAddressDetails.streetAddress2,
-        shippingAddressDetails.city,
-        shippingAddressDetails.province,
-        shippingAddressDetails.postcode,
-        shippingAddressDetails.country,
-      ]
-        .filter(Boolean)
-        .join(", ");
-
-      const payload = {
-        items: cartItems.map((item) => ({
-          product: item.productId || item.id,
-          productName: item.title || item.name || "Product",
-          quantity: item.quantity,
-          price: item.price,
-          variantId: item.variantId || "",
-          color: item.color || "",
-          size: item.size || "",
-          sku: item.sku || "",
-        })),
-        total,
+      const billingAddress = { ...values.billing, country: "BD" };
+      const order = await createOrderApi({
+        items: toOrderItems(cartItems),
+        total: quote.data.total,
+        couponCode: couponCode || undefined,
         billingAddress,
-        shippingAddressDetails,
-        shipToDifferentAddress: Boolean(data.shipDifferent),
-        shippingAddress,
-        paymentMethod,
-        orderNotes: data.orderNotes || "",
-        deliveryCharge,
-        deliveryZone: deliveryInfo?.zone || "outside_dhaka",
-        customerType: activeCustomerType,
-        guestCustomer:
-          accessToken || data.createAccount
-            ? undefined
-            : {
-                firstName: data.firstName || "",
-                lastName: data.lastName || "",
-                email: data.email || "",
-                phone: data.phone || "",
-              },
-      };
+        shippingAddressDetails: values.shipDifferent
+          ? { ...values.shipping, country: "BD" }
+          : billingAddress,
+        shipToDifferentAddress: values.shipDifferent,
+        paymentMethod: values.paymentMethod,
+        orderNotes: values.orderNotes,
+        ...(!accountExists && {
+          guestCustomer: {
+            firstName: values.billing.firstName,
+            lastName: values.billing.lastName,
+            email: values.billing.email,
+            phone: values.billing.phone,
+          },
+        }),
+      });
 
-      const order = await createOrderApi(payload);
-
-      const orderSummary = {
-        id: order?._id || order?.id || "",
-        subtotal: Number(order?.subtotal || subtotal),
-        deliveryCharge: Number(order?.deliveryCharge || deliveryCharge),
-        deliveryZone: order?.deliveryZone || deliveryInfo?.zone,
-        total: Number(order?.total || total),
-        status: order?.status || "pending",
-        createdAt: order?.createdAt || new Date().toISOString(),
-        paymentMethod: order?.paymentMethod || paymentMethod,
-        orderNotes: order?.orderNotes || data.orderNotes || "",
-        shippingAddress: order?.shippingAddress || shippingAddress,
-        billingAddress: order?.billingAddress || billingAddress,
-        shippingAddressDetails:
-          order?.shippingAddressDetails || shippingAddressDetails,
-        shipToDifferentAddress: Boolean(
-          order?.shipToDifferentAddress || data.shipDifferent,
-        ),
-        items: cartItems.map((item) => ({
-          id: item.id,
-          title: item.title || item.name,
-          quantity: item.quantity,
-          price: item.price,
-          color: item.color || "",
-          size: item.size || "",
-          sku: item.sku || "",
-        })),
-        customer: {
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phone: data.phone,
-        },
-        customerType: order?.customerType || activeCustomerType,
-      };
-
-      sessionStorage.setItem("uomo-last-order", JSON.stringify(orderSummary));
+      setIsLeaving(true);
+      saveLastOrder(order);
+      if (accountExists && values.saveAddress) {
+        updateMeApi({ billingAddress: toSavedAddress(values.billing) })
+          .then(useAuthStore.getState().setUser)
+          .catch(() => null);
+      }
       resetCart();
-      navigate("/cart/order-recived", { state: { order: orderSummary } });
+
+      if (values.paymentMethod === "sslcommerz") {
+        try {
+          const { gatewayUrl } = await startOnlinePaymentApi({
+            orderId: order._id,
+            phone: values.billing.phone,
+          });
+          window.location.assign(gatewayUrl);
+          return;
+        } catch {
+          navigate("/cart/order-recived?payment=failed");
+          return;
+        }
+      }
+      navigate("/cart/order-recived");
     } catch (error) {
       setSubmitError(
-        error?.response?.data?.message ||
-          "Unable to place order right now. Please try again.",
+        errorMessage(
+          error,
+          "Your order could not be placed. Please try again.",
+        ),
       );
+      // The price or the stock may have changed; show what is true now
+      quote.refetch();
     }
   };
 
-  const inputClass =
-    "w-full border-2 border-footer px-5.5 pt-5.25 pb-4 px-4 text-sm text-head outline-none bg-white appearance-none cursor-pointer focus:border-head leading-6";
+  if (isLeaving) {
+    return (
+      <p role="status" className="py-24 text-center texts_18_medium text-head">
+        Your order is placed. One moment
+      </p>
+    );
+  }
+
+  const isBusy = isSubmitting || isLeaving;
+  const emailField = register("billing.email");
 
   return (
-    <div className="flex flex-col lg:flex-row gap-15 items-start w-full">
-      {/* ── Left: Billing Details ── */}
-      <div className="flex-1 w-full max-w-232.5">
-        <h2 className="text-[16px] font-medium text-head leading-[100%] mb-6 lg:mb-8.5">
-          BILLING DETAILS
-        </h2>
-
-        {/* First / Last */}
-        <div className="flex gap-4 lg:gap-7.5 mb-4 lg:mb-7.5 w-full">
-          <div className="flex-1">
-            <input
-              {...register("firstName")}
-              placeholder="Name *"
-              className={inputClass}
-            />
-            {errors.firstName && (
-              <p className="text-red-500 text-[11px] mt-1">
-                {errors.firstName.message}
-              </p>
-            )}
-          </div>
-          <div className="flex-1">
-            <input
-              {...register("lastName")}
-              placeholder="Last Name (optional)"
-              className={inputClass}
-            />
-          </div>
-        </div>
-
-        {/* Company */}
-        <div className="mb-4 lg:mb-7.75">
-          <input
-            {...register("company")}
-            placeholder="Company Name (optional)"
-            className={inputClass}
-          />
-        </div>
-
-        {/* Country */}
-        <div className="mb-4 relative border border-footer transition-colors">
-          <select
-            {...register("country")}
-            className="w-full pt-5.25 pb-3.75 px-4 text-sm text-head outline-none bg-white appearance-none cursor-pointer border-2 border-transparent focus:border-2 focus:border-head"
-          >
-            <option value="BD">Bangladesh</option>
-          </select>
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-second pointer-events-none">
-            <FaAngleDown className="text-[10px]" />
-          </span>
-        </div>
-
-        {/* District */}
-        <div className="mb-4 relative border border-footer transition-colors">
-          <select
-            {...register("province")}
-            className="w-full pt-5.25 pb-3.75 px-4 text-sm text-head outline-none bg-white appearance-none cursor-pointer border-2 border-transparent focus:border-2 focus:border-head"
-          >
-            <option value="">Select District *</option>
-            {bdDistricts.map((district) => (
-              <option key={district} value={district}>
-                {district}
-              </option>
-            ))}
-          </select>
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-second pointer-events-none">
-            <FaAngleDown className="text-[10px]" />
-          </span>
-          {errors.province && (
-            <p className="text-red-500 text-[11px] mt-1 px-4 pb-2">
-              {errors.province.message}
-            </p>
-          )}
-        </div>
-
-        {/* Street Address */}
-        <div className="mb-4 flex flex-col gap-2.5">
-          <div>
-            <input
-              {...register("streetAddress")}
-              placeholder="Street Address *"
-              className={inputClass}
-            />
-            {errors.streetAddress && (
-              <p className="text-red-500 text-[11px] mt-1">
-                {errors.streetAddress.message}
-              </p>
-            )}
-          </div>
-          <input
-            {...register("streetAddress2")}
-            placeholder=""
-            className={inputClass}
-          />
-        </div>
-
-        {/* Town / City */}
-        <div className="mb-4">
-          <input
-            {...register("city")}
-            placeholder="Town / City (optional)"
-            className={inputClass}
-          />
-        </div>
-
-        {/* Postcode */}
-        <div className="mb-4">
-          <input
-            {...register("postcode")}
-            placeholder="Postcode / ZIP (optional)"
-            className={inputClass}
-          />
-        </div>
-
-        {/* Phone */}
-        <div className="mb-4">
-          <input
-            {...register("phone")}
-            placeholder="Phone *"
-            className={inputClass}
-          />
-          {errors.phone && (
-            <p className="text-red-500 text-[11px] mt-1">
-              {errors.phone.message}
-            </p>
-          )}
-        </div>
-
-        {/* Email */}
-        <div className="mb-6">
-          <input
-            {...register("email")}
-            type="email"
-            placeholder="Your Mail (optional)"
-            className={inputClass}
-          />
-          {errors.email && (
-            <p className="text-red-500 text-[11px] mt-1">
-              {errors.email.message}
-            </p>
-          )}
-        </div>
-
-        {/* Checkboxes */}
-        <div className="flex flex-col gap-2 mb-6.5">
-          {[
-            ...(!accessToken
-              ? [{ name: "createAccount", label: "CREATE AN ACCOUNT?" }]
-              : []),
-            { name: "shipDifferent", label: "SHIP TO A DIFFERENT ADDRESS?" },
-          ].map((cb) => (
-            <label
-              key={cb.name}
-              className="flex items-center gap-3.25 cursor-pointer"
+    <div className="grid gap-12 lg:grid-cols-[1fr_400px] lg:gap-16">
+      <form
+        id="checkout"
+        noValidate
+        onSubmit={handleSubmit(placeOrder)}
+        className="space-y-10"
+      >
+        {!isLoggedIn && (
+          <p className="texts_16_regular text-head">
+            Have an account?{" "}
+            <Link
+              to="/login-register?next=/cart/shoping-and-checkout"
+              className="underline underline-offset-4 hover:text-red"
             >
-              <input
-                type="checkbox"
-                {...register(cb.name)}
-                className="w-4 h-4 border border-footer rounded-none accent-head cursor-pointer shrink-0"
-              />
-              <span className="text-sm text-head font-medium">{cb.label}</span>
-            </label>
-          ))}
-        </div>
-
-        {!accessToken && watchedCreateAccount ? (
-          <div className="mb-6.5 border border-footer px-4 py-5 sm:px-5.5 sm:py-6">
-            <h3 className="text-[14px] font-medium text-head leading-[100%] mb-4">
-              ACCOUNT DETAILS
-            </h3>
-
-            <div className="mb-4">
-              <input
-                {...register("accountPassword")}
-                type="password"
-                placeholder="Account Password *"
-                className={inputClass}
-              />
-              {errors.accountPassword && (
-                <p className="text-red-500 text-[11px] mt-1">
-                  {errors.accountPassword.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <input
-                {...register("confirmAccountPassword")}
-                type="password"
-                placeholder="Confirm Password *"
-                className={inputClass}
-              />
-              {errors.confirmAccountPassword && (
-                <p className="text-red-500 text-[11px] mt-1">
-                  {errors.confirmAccountPassword.message}
-                </p>
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        {watchedShipDifferent ? (
-          <div className="mb-6.5 border border-footer px-4 py-5 sm:px-5.5 sm:py-6">
-            <h3 className="text-[14px] font-medium text-head leading-[100%] mb-4">
-              SHIPPING ADDRESS
-            </h3>
-
-            <div className="flex gap-4 lg:gap-7.5 mb-4 w-full">
-              <div className="flex-1">
-                <input
-                  {...register("shippingFirstName")}
-                  placeholder="Shipping Name *"
-                  className={inputClass}
-                />
-                {errors.shippingFirstName && (
-                  <p className="text-red-500 text-[11px] mt-1">
-                    {errors.shippingFirstName.message}
-                  </p>
-                )}
-              </div>
-              <div className="flex-1">
-                <input
-                  {...register("shippingLastName")}
-                  placeholder="Shipping Last Name (optional)"
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div className="mb-4">
-              <input
-                {...register("shippingCompany")}
-                placeholder="Shipping Company Name (optional)"
-                className={inputClass}
-              />
-            </div>
-
-            <div className="mb-4 relative border border-footer transition-colors">
-              <select
-                {...register("shippingCountry")}
-                className="w-full pt-5.25 pb-3.75 px-4 text-sm text-head outline-none bg-white appearance-none cursor-pointer border-2 border-transparent focus:border-2 focus:border-head"
-              >
-                <option value="BD">Bangladesh</option>
-              </select>
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-second pointer-events-none">
-                <FaAngleDown className="text-[10px]" />
-              </span>
-            </div>
-
-            <div className="mb-4 relative border border-footer transition-colors">
-              <select
-                {...register("shippingProvince")}
-                className="w-full pt-5.25 pb-3.75 px-4 text-sm text-head outline-none bg-white appearance-none cursor-pointer border-2 border-transparent focus:border-2 focus:border-head"
-              >
-                <option value="">Select Shipping District *</option>
-                {bdDistricts.map((district) => (
-                  <option key={district} value={district}>
-                    {district}
-                  </option>
-                ))}
-              </select>
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-second pointer-events-none">
-                <FaAngleDown className="text-[10px]" />
-              </span>
-              {errors.shippingProvince && (
-                <p className="text-red-500 text-[11px] mt-1 px-4 pb-2">
-                  {errors.shippingProvince.message}
-                </p>
-              )}
-            </div>
-
-            <div className="mb-4 flex flex-col gap-2.5">
-              <div>
-                <input
-                  {...register("shippingStreetAddress")}
-                  placeholder="Shipping Street Address *"
-                  className={inputClass}
-                />
-                {errors.shippingStreetAddress && (
-                  <p className="text-red-500 text-[11px] mt-1">
-                    {errors.shippingStreetAddress.message}
-                  </p>
-                )}
-              </div>
-              <input
-                {...register("shippingStreetAddress2")}
-                placeholder=""
-                className={inputClass}
-              />
-            </div>
-
-            <div className="mb-4">
-              <input
-                {...register("shippingCity")}
-                placeholder="Shipping Town / City (optional)"
-                className={inputClass}
-              />
-            </div>
-
-            <div className="mb-4">
-              <input
-                {...register("shippingPostcode")}
-                placeholder="Shipping Postcode / ZIP (optional)"
-                className={inputClass}
-              />
-            </div>
-
-            <div className="mb-4">
-              <input
-                {...register("shippingPhone")}
-                placeholder="Shipping Phone *"
-                className={inputClass}
-              />
-              {errors.shippingPhone && (
-                <p className="text-red-500 text-[11px] mt-1">
-                  {errors.shippingPhone.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <input
-                {...register("shippingEmail")}
-                type="email"
-                placeholder="Shipping Email (optional)"
-                className={inputClass}
-              />
-              {errors.shippingEmail && (
-                <p className="text-red-500 text-[11px] mt-1">
-                  {errors.shippingEmail.message}
-                </p>
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        {/* Order Notes */}
-        <textarea
-          {...register("orderNotes")}
-          placeholder="Order Notes (optional)"
-          rows={5}
-          className="w-full border border-footer px-5.25 pt-5 pb-30 text-sm text-head placeholder:text-second outline-none focus:border-head transition-colors bg-white resize-none"
-        />
-      </div>
-
-      {/* ── Right: Your Order ── */}
-      <div className="shrink-0 w-full md:max-w-full lg:w-auto lg:max-w-105">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="border border-head px-10.25 pt-9.5 pb-5.5"
-        >
-          <h3 className="text-[16px] font-medium leading-[100%] mb-8">
-            YOUR ORDER
-          </h3>
-
-          {/* Header row */}
-          <div className="flex justify-between border-b border-footer pb-3 mb-3">
-            <span className="texts_14_medium">PRODUCT</span>
-            <span className="texts_14_medium">SUBTOTAL</span>
-          </div>
-
-          {/* Items */}
-          {cartItems.map((item) => (
-            <div key={item.id} className="flex justify-between py-3.25">
-              <span className="texts_14_medium text-second">
-                {item.title} x{item.quantity}
-              </span>
-              <span className="texts_14_medium text-second flex items-center">
-                BDT {(item.price * item.quantity).toFixed(2)}
-              </span>
-            </div>
-          ))}
-
-          {/* Subtotal */}
-          <div className="flex justify-between border-t border-footer pt-5 pb-3.25 mt-0.75">
-            <span className="texts_14_medium">SUBTOTAL</span>
-            <span className="texts_14_medium flex items-center">
-              BDT {subtotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="flex justify-between border-t border-footer pt-3.5 pb-3.25">
-            <span className="texts_14_medium">
-              DELIVERY ({deliveryInfo.label})
-            </span>
-            <span className="texts_14_medium flex items-center">
-              BDT {deliveryCharge.toFixed(2)}
-            </span>
-          </div>
-
-          {/* Total */}
-          <div className="flex justify-between border-t border-footer pt-3.75">
-            <span className="texts_14_medium">TOTAL</span>
-            <span className="texts_14_medium">BDT {total.toFixed(2)}</span>
-          </div>
-        </motion.div>
-
-        {/* Payment Methods */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="border border-footer pl-10.5 pr-7.75 pt-10.5 pb-6.5 mt-5"
-        >
-          {paymentOptions.map((opt) => (
-            <label
-              key={opt.value}
-              className="flex items-center gap-2 cursor-pointer mb-3"
-            >
-              <div className="relative w-4 h-4 rounded-full border-2 border-head flex items-center justify-center shrink-0">
-                <div
-                  className={`w-2 h-2 rounded-full bg-head transition-opacity ${paymentMethod === opt.value ? "opacity-100" : "opacity-0"}`}
-                />
-              </div>
-              <input
-                type="radio"
-                name="payment"
-                value={opt.value}
-                checked={paymentMethod === opt.value}
-                onChange={() => setPaymentMethod(opt.value)}
-                className="hidden"
-              />
-              <span className="text-sm text-head font-medium leading-6">
-                {opt.label}
-              </span>
-            </label>
-          ))}
-
-          {paymentOptions
-            .filter((option) => option.value === paymentMethod)
-            .map((option) => (
-              <p
-                key={option.value}
-                className="texts_14_regular mb-4 pl-7.75 max-w-73.5"
-              >
-                {option.description}
-              </p>
-            ))}
-
-          <p className="text-[12px] text-head leading-6 mt-2 max-w-86.75">
-            Your personal data will be used to process your order, support your
-            experience throughout this website, and for other purposes described
-            in our{" "}
-            <Link to="/privacy" className="text-second">
-              privacy policy
+              Log in
             </Link>
-            .
           </p>
-        </motion.div>
-
-        {submitError && (
-          <p className="mt-4 text-[13px] text-red-500">{submitError}</p>
         )}
 
-        {/* Place Order Button */}
-        <button
-          onClick={handleSubmit(onSubmit)}
-          disabled={isSubmitting || cartItems.length === 0}
-          className="mt-5 w-full block text-center pt-5.25 pb-3.75 bg-head text-white text-sm font-medium leading-6 hover:bg-[#DB4444] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+        <section
+          onBlur={(event) => {
+            if (event.target.name === emailField.name) {
+              setQuoteEmail(getValues("billing.email"));
+            }
+          }}
         >
-          {isSubmitting ? "Placing Order..." : "PLACE ORDER"}
+          <h2 className={sectionTitle}>
+            {shipDifferent ? "Billing address" : "Delivery address"}
+          </h2>
+          <AddressFields
+            name="billing"
+            section="billing"
+            register={register}
+            errors={errors}
+            emailHint={
+              isLoggedIn ? undefined : "Needed to track your order later"
+            }
+          />
+          <div className="space-y-3 pt-5 texts_16_regular text-head">
+            {!isLoggedIn && (
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  className={checkClass}
+                  {...register("createAccount")}
+                />
+                Create an account with this email
+              </label>
+            )}
+            {createAccount && !isLoggedIn && (
+              <Field
+                label="Password"
+                type="password"
+                autoComplete="new-password"
+                required
+                hint="At least 8 characters"
+                className="max-w-[420px] py-2"
+                error={errors.password?.message}
+                {...register("password")}
+              />
+            )}
+            {isLoggedIn && (
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  className={checkClass}
+                  {...register("saveAddress")}
+                />
+                Save this address to my account
+              </label>
+            )}
+            <label className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                className={checkClass}
+                {...register("shipDifferent")}
+              />
+              Deliver to a different address
+            </label>
+          </div>
+        </section>
+
+        {shipDifferent && (
+          <section>
+            <h2 className={sectionTitle}>Delivery address</h2>
+            <AddressFields
+              name="shipping"
+              section="shipping"
+              register={register}
+              errors={errors}
+            />
+          </section>
+        )}
+
+        <Field
+          as="textarea"
+          label="Note for your order"
+          hint="For example, when to call or where to leave the parcel"
+          error={errors.orderNotes?.message}
+          {...register("orderNotes")}
+        />
+
+        <fieldset>
+          <legend className={sectionTitle}>Payment</legend>
+          {payments.length === 0 && (
+            <p className="texts_16_regular text-red">
+              No payment method is available right now. Please contact us to
+              order.
+            </p>
+          )}
+          <div className="divide-y divide-footer border border-footer">
+            {payments.map((payment) => (
+              <div key={payment.key} className="p-5">
+                <label className="flex cursor-pointer items-center gap-3 texts_16_medium text-head">
+                  <input
+                    type="radio"
+                    value={payment.key}
+                    className={checkClass}
+                    {...register("paymentMethod")}
+                  />
+                  {payment.label}
+                </label>
+                {paymentMethod === payment.key && payment.instructions && (
+                  <p className="whitespace-pre-line pl-7 pt-2 texts_14_regular text-second">
+                    {payment.instructions}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+          {errors.paymentMethod && (
+            <p className="pt-1 texts_13_regular text-red">
+              {errors.paymentMethod.message}
+            </p>
+          )}
+        </fieldset>
+      </form>
+
+      <aside
+        aria-label="Your order"
+        className="border border-footer p-6 lg:sticky lg:top-[108px] lg:self-start lg:p-8"
+      >
+        <h2 className={sectionTitle}>Your order</h2>
+        <OrderLines />
+        <div className="pt-5">
+          <CouponForm email={quoteEmail} />
+        </div>
+        {quote.data && (
+          <div
+            className={`py-4 transition-opacity ${quote.isFetching ? "opacity-60" : ""}`}
+          >
+            <Totals
+              {...quote.data}
+              couponCode={quote.data.coupon?.code}
+              isDeliveryKnown={quote.data.deliveryLabel !== null}
+              total={
+                quote.data.deliveryLabel === null
+                  ? quote.data.subtotal - quote.data.discount
+                  : quote.data.total
+              }
+            />
+          </div>
+        )}
+        <div role="alert" className="texts_14_regular text-red">
+          {submitError ? (
+            <p className="pb-4">{submitError}</p>
+          ) : (
+            quote.isError && (
+              <p className="py-4">
+                {errorMessage(quote.error, "Your total could not be loaded.")}
+              </p>
+            )
+          )}
+          {Object.keys(errors).length > 0 && (
+            <p className="pb-4">Some details are missing. Check the form.</p>
+          )}
+        </div>
+        <button
+          type="submit"
+          form="checkout"
+          disabled={
+            isBusy || !quote.data || quote.isError || payments.length === 0
+          }
+          className="btn w-full"
+        >
+          {isBusy
+            ? "Placing order"
+            : paymentMethod === "sslcommerz"
+              ? "Continue to payment"
+              : "Place order"}
         </button>
-      </div>
+        {terms && (
+          <p className="pt-4 texts_14_regular text-second">
+            By ordering you agree to our{" "}
+            <Link
+              to={`/${terms.slug}`}
+              target="_blank"
+              className="underline underline-offset-4 hover:text-head"
+            >
+              {terms.title}
+            </Link>
+          </p>
+        )}
+      </aside>
     </div>
+  );
+};
+
+const ShopCheckout = () => {
+  const isHydrated = useHydrated();
+  const userId = useAuthStore((state) => state.user?.id);
+  const hasItems = useCartStore((state) => state.cartItems.length > 0);
+  // The cart empties as the order is placed, while the form is still open
+  const [hadItems, setHadItems] = useState(false);
+  if (isHydrated && hasItems && !hadItems) setHadItems(true);
+
+  return (
+    <PageShell title="Checkout" step={1}>
+      {!isHydrated ? (
+        <div className="min-h-[600px]" />
+      ) : hasItems || hadItems ? (
+        <CheckoutForm key={hadItems ? "open" : userId} />
+      ) : (
+        <EmptyState
+          title="Your cart is empty"
+          text="Add something before you check out."
+          to="/shop"
+          action="Shop all"
+        />
+      )}
+    </PageShell>
   );
 };
 

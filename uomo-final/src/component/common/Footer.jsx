@@ -1,133 +1,76 @@
 "use client";
 
-import React, { useState } from "react";
-import Container from "./Container";
-import allImages from "@/helper/imagesProvider";
-import { footerData } from "@/helper/projectArrayObj";
-import allIcons from "@/helper/iconProvider";
-import { RiArrowUpSLine } from "react-icons/ri";
+import { FiArrowUp } from "react-icons/fi";
 import { Link } from "react-router-dom";
-import { subscribeNewsletterApi } from "@/api/apiInstans";
-import Images from "./Images";
+import { usePublishedPages, useSettings } from "@/lib/settingsContext";
+import Container from "./Container";
+import Logo from "./Logo";
+import NewsletterForm from "./NewsletterForm";
+import SocialLinks from "./SocialLinks";
+
+const headingClass = "pb-4 texts_18_medium text-head lg:pb-6";
+const linkClass = "block py-2 texts_14_regular text-head hover:text-red";
 
 const Footer = () => {
-  const { navLogo, footerPaymenetImg } = allImages;
-  const { socialIcons } = allIcons;
-  const [email, setEmail] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
-
-  const handleSubscribe = async (e) => {
-    e.preventDefault();
-
-    if (!email.trim()) {
-      setErrorMessage("Please enter your email address");
-      setSuccessMessage("");
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      setErrorMessage("");
-      setSuccessMessage("");
-
-      const response = await subscribeNewsletterApi({
-        email: email.trim(),
-        source: "footer",
-      });
-
-      setSuccessMessage(response?.message || "Subscription successful");
-      setEmail("");
-    } catch (error) {
-      const message =
-        error?.response?.data?.message ||
-        "Subscription failed. Please try again.";
-      setErrorMessage(message);
-      setSuccessMessage("");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const { store, footer, checkout } = useSettings();
+  const payments = checkout.payments.filter(({ enabled }) => enabled);
+  const linked = new Set(
+    footer.columns.flatMap(({ links }) => links.map(({ url }) => url)),
+  );
+  // Policies and other pages reach the footer when they are published, unless
+  // a column already links to them
+  const pages = usePublishedPages().filter(
+    ({ slug, isListed }) => isListed !== false && !linked.has(`/${slug}`),
+  );
 
   return (
-    <footer className="bg-footer ">
+    <footer className="bg-secondbg pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0">
       <Container>
-        {/* ── MAIN GRID ── */}
-        <div className="grid grid-cols-1  lg:grid-cols-7 lg:gap-x-5 gap-y-[50px] py-[50px] lg:pt-[100px] lg:pb-[88px]">
-          {/* ── COL 1-2 : Brand info ── */}
-          <div className="col-span-2  lg:flex-col md:flex md:justify-between md:items-start ">
-            {/* Logo */}
-            <Images
-              imgSrc={navLogo}
-              imgAlt={"footerlogo"}
-              className={`h-[27px] w-[111px] object-contain object-left   `}
-            />
-
-            <div className=" py-7 md:py-0 lg:pt-[44px] lg:pb-[47px]">
-              {/* Address */}
-              <div>
-                <p className="texts_14_regular text-head ">
-                  1418 River Drive, Suite 35 Cottonhall, CA 9622
+        <div className="grid gap-12 py-12 lg:grid-cols-[1.3fr_3fr_1.6fr] lg:gap-10 lg:py-20">
+          <div>
+            <Logo />
+            <address className="space-y-4 pb-6 pt-6 not-italic texts_14_regular text-head">
+              {store.address && (
+                <p className="max-w-[260px] whitespace-pre-line">
+                  {store.address}
                 </p>
-                <p className="texts_14_regular text-head  ">United States</p>
-              </div>
-
-              <div className="mt-4">
-                {/* Contact */}
-                <a
-                  href="mailto:sale@uomo.com"
-                  className="texts_14_medium text-head "
-                >
-                  sale@uomo.com
-                </a>
-                <a
-                  href="tel:+12463450695"
-                  className="texts_14_medium text-head   block  "
-                >
-                  +1 246-345-0695
-                </a>
-              </div>
-            </div>
-
-            {/* Social Icons */}
-            <div className="flex items-center gap-x-9">
-              {socialIcons.map(({ id, icon: Icon, link, name }) => (
-                <a
-                  key={id}
-                  href={link}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={name}
-                  className="text-second hover:text-head transition-colors duration-200"
-                >
-                  <Icon size={14} />
-                </a>
-              ))}
-            </div>
+              )}
+              {(store.email || store.phone) && (
+                <p className="font-medium">
+                  {store.email && (
+                    <a
+                      href={`mailto:${store.email}`}
+                      className="block w-fit hover:text-red"
+                    >
+                      {store.email}
+                    </a>
+                  )}
+                  {store.phone && (
+                    <a
+                      href={`tel:${store.phone}`}
+                      className="block w-fit hover:text-red"
+                    >
+                      {store.phone}
+                    </a>
+                  )}
+                </p>
+              )}
+              {store.hours && (
+                <p className="whitespace-pre-line text-second">{store.hours}</p>
+              )}
+            </address>
+            <SocialLinks />
           </div>
 
-          {/* ── COL 3-5 : Nav columns (COMPANY, SHOP, HELP) ── */}
-          <div className="col-span-3 grid grid-cols-2 gap-[34px] sm:gap-0 sm:grid-cols-3">
-            {footerData.columns.map((col, colIdx) => (
-              <div key={colIdx} className="flex flex-col ">
-                {/* Column Title */}
-                <h4
-                  className="texts_18_medium   text-head  mb-[10px] lg:mb-[27px]"
-                  style={{ fontWeight: 600, letterSpacing: "0.08em" }}
-                >
-                  {col.title}
-                </h4>
-
-                {/* Links */}
-                <ul className="flex flex-col">
-                  {col.links.map((item) => (
-                    <li key={item.id} className="relative group w-fit">
-                      <Link
-                        to={item.link}
-                        className={`texts_14_regular text-head  !leading-[40px]`}
-                      >
-                        {item.name}
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            {footer.columns.map(({ title, links }) => (
+              <div key={title}>
+                <h2 className={headingClass}>{title}</h2>
+                <ul>
+                  {links.map(({ label, url }) => (
+                    <li key={label + url}>
+                      <Link to={url} className={linkClass}>
+                        {label}
                       </Link>
                     </li>
                   ))}
@@ -136,111 +79,48 @@ const Footer = () => {
             ))}
           </div>
 
-          {/* ── COL 6-7 : Subscribe ── */}
-          <div className="col-span-2 flex flex-col">
-            {/* Title */}
-            <h4
-              className="texts_18_medium text-head mb-[27px]"
-              style={{ fontWeight: 600, letterSpacing: "0.08em" }}
-            >
-              SUBSCRIBE
-            </h4>
-
-            <div className="md:flex md:gap-x-8  lg:block">
-              {/* Subtitle */}
-              <p className="texts_14_regular text-head  mb-[15px] max-w-[270px]">
-                Be the first to get the latest news about trends, promotions,
-                and much more!
-              </p>
-
-              {/* Email Input */}
-              <form
-                onSubmit={handleSubscribe}
-                className="flex items-stretch border border-[#CFCDCD] bg-white mb-[10px]"
-              >
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Your email address"
-                  className="flex-1 px-[21px] pt-[17px] pb-[14px] texts_14_regular text-head placeholder:text-second bg-transparent"
-                  required
-                />
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="pr-3 texts_13_regular text-head border-[#CFCDCD] cursor-pointer"
-                  style={{ fontWeight: 600, letterSpacing: "0.08em" }}
-                >
-                  {isSubmitting ? "JOINING..." : "JOIN"}
-                </button>
-              </form>
-              {errorMessage && (
-                <p className="texts_13_regular text-red mb-[31px]">
-                  {errorMessage}
+          {footer.showNewsletter && (
+            <div>
+              <h2 className={headingClass}>Subscribe</h2>
+              {footer.newsletterText && (
+                <p className="pb-4 texts_14_regular text-head">
+                  {footer.newsletterText}
                 </p>
               )}
-              {successMessage && (
-                <p className="texts_13_regular text-green-600 mb-[31px]">
-                  {successMessage}
+              <NewsletterForm source="footer" />
+              {footer.showPaymentIcons && payments.length > 0 && (
+                <p className="pt-4 texts_14_regular text-second">
+                  Pay with {payments.map(({ label }) => label).join(", ")}
                 </p>
-              )}
-              {!errorMessage && !successMessage && (
-                <div className="mb-[31px]" />
               )}
             </div>
-
-            {/* Secure Payments */}
-            <p
-              className="texts_14_regular text-head mb-[11px]"
-              style={{ fontWeight: 500 }}
-            >
-              Secure payments
-            </p>
-            <img
-              src={footerPaymenetImg}
-              alt="Payment methods"
-              className="h-auto w-auto max-w-full object-contain object-left"
-            />
-          </div>
+          )}
         </div>
 
-        {/* ── BOTTOM BAR ── */}
-        <div className=" sm:flex  space-y-4    sm:space-y-0 sm:items-center sm:justify-between py-[28px] md:pt-[34px] lg:pb-[28px]  border-t border-[#CFCDCD]">
-          {/* Copyright */}
-          <p className="texts_13_regular text-head">
-            © {new Date().getFullYear()} Md Wasim |{" "}
-            <a
-              href="https://github.com/mdwasim2"
-              target="_blank"
-              rel="noreferrer"
-              className="underline hover:text-second transition-colors"
-            >
-              github.com/mdwasim2
-            </a>
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-[#d4d4d4] py-6 texts_14_regular text-second">
+          <p>
+            {footer.copyright || (
+              <span suppressHydrationWarning>
+                © {new Date().getFullYear()} {store.name}
+              </span>
+            )}
           </p>
-
-          {/* Language & Currency */}
-          <div className="sm:flex sm:items-center  space-y-4 sm:space-y-0 gap-[48px]">
-            {/* Language */}
-            <div className="flex items-center gap-[10px]">
-              <span className="texts_13_regular text-second">Language</span>
-              <button className="flex items-center gap-[4px] texts_13_regular text-head hover:text-second transition-colors duration-200">
-                United Kingdom | English
-                <RiArrowUpSLine size={15} />
-              </button>
-            </div>
-
-            {/* Currency */}
-            <div className="flex items-center gap-[10px]">
-              <span className="texts_13_regular text-second">Currency</span>
-              <button className="flex items-center gap-[4px] texts_13_regular text-head hover:text-second transition-colors duration-200">
-                ৳ BDT
-                <RiArrowUpSLine size={15} />
-              </button>
-            </div>
-          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-1">
+            {pages.map(({ slug, title }) => (
+              <li key={slug}>
+                <Link to={`/${slug}`} className="block py-1 hover:text-head">
+                  {title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="flex items-center gap-2 py-1 hover:text-head"
+          >
+            Back to top <FiArrowUp size={16} />
+          </button>
         </div>
       </Container>
     </footer>

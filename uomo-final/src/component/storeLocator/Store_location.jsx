@@ -1,221 +1,134 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import Container from "../common/Container";
-import { IoSearchOutline } from "react-icons/io5";
-import { IoClose } from "react-icons/io5";
+import { useDeferredValue, useState } from "react";
+import { FiSearch } from "react-icons/fi";
+import Container from "@/component/common/Container";
+import EmptyState from "@/component/common/EmptyState";
 import useStoreLocations from "@/coustomHook/useStoreLocations";
 
-const SkeletonBlock = ({ className = "" }) => (
-  <div className={`animate-pulse rounded bg-gray-200/80 ${className}`} />
-);
+const StoreLocation = () => {
+  const {
+    data: stores = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useStoreLocations();
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const words = useDeferredValue(query).toLowerCase().split(/\s+/);
 
-const Store_location = () => {
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const { data: storeLocations = [], isLoading } = useStoreLocations({
-    search: searchTerm,
+  const found = stores.filter((store) => {
+    const text = [
+      store.name,
+      store.title,
+      store.address,
+      store.city,
+      store.country,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return words.every((word) => text.includes(word));
   });
-  const [selectedStoreId, setSelectedStoreId] = useState(null);
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setSearchTerm(searchInput.trim());
-    }, 350);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [searchInput]);
-
-  const selectedStore = useMemo(
-    () =>
-      storeLocations.find((store) => store.id === selectedStoreId) ||
-      storeLocations[0] ||
-      null,
-    [selectedStoreId, storeLocations],
-  );
-
-  const activeStore = selectedStore;
+  const active = found.find((store) => store.id === selectedId) || found[0];
 
   return (
-    <div className="mt-20 pt-13.75 lg:my-24">
-      <Container>
-        <h3 className="text-2xl font-bold lg:head_35_bold text-head uppercase">
-          Store Locator
-        </h3>
-        <div className="mt-3 flex flex-col xl:flex-row lg:mt-12.25 lg:gap-x-2.5">
-          <div className="">
-            <div className="border-b border-[#E4E4E4] pb-8.25 lg:w-117">
-              <div className="p-5 border border-[#E4E4E4] flex items-center justify-between">
+    <Container className="pb-16 pt-10 lg:pb-24 lg:pt-16">
+      <h1 className="head_35_bold pb-8 text-head lg:pb-12">Find a store</h1>
+      {isLoading ? (
+        <div className="min-h-[480px]" />
+      ) : isError ? (
+        <EmptyState
+          title="The stores could not be loaded"
+          action="Try again"
+          onAction={() => refetch()}
+        />
+      ) : stores.length === 0 ? (
+        <EmptyState
+          title="We are online only for now"
+          text="Order here and we will deliver to you."
+          to="/shop"
+          action="Shop all"
+        />
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-[400px_1fr] lg:gap-12">
+          <div>
+            {stores.length > 3 && (
+              <div className="mb-4 flex items-center border border-[#8c8c8c] pl-4 focus-within:border-head">
+                <FiSearch size={18} className="text-second" />
                 <input
-                  type="text"
-                  placeholder="Enter your country or city"
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  className="texts_14_regular text-second w-full lg:w-117"
+                  type="search"
+                  aria-label="Search stores"
+                  placeholder="City or area"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="h-12 min-w-0 flex-1 px-3 text-[16px] text-head outline-none placeholder:text-second"
                 />
-                <IoSearchOutline />
-              </div>
-              {isLoading ? (
-                <div className="pt-7.5 space-y-4">
-                  {Array.from({ length: 3 }).map((_, index) => (
-                    <div
-                      key={`store-location-skeleton-${index}`}
-                      className="border-b border-[#E4E4E4] pb-8.25"
-                    >
-                      <SkeletonBlock className="h-6 w-44" />
-                      <SkeletonBlock className="mt-4 h-4 w-full" />
-                      <SkeletonBlock className="mt-2 h-4 w-32" />
-                      <SkeletonBlock className="mt-2 h-4 w-36" />
-                      <SkeletonBlock className="mt-2 h-4 w-52" />
-                      <SkeletonBlock className="mt-5 h-4 w-28" />
-                    </div>
-                  ))}
-                </div>
-              ) : storeLocations.length > 0 ? (
-                <div className="pt-7.5">
-                  {storeLocations.map((store, index) => {
-                    const isActive = activeStore?.id === store.id;
-                    const hasSecondaryTitle =
-                      store.title && store.title !== store.name;
-
-                    return (
-                      <div key={store.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStoreId(store.id)}
-                          className={`w-full text-left ${
-                            index !== storeLocations.length - 1
-                              ? "border-b border-[#E4E4E4] pb-8.25"
-                              : ""
-                          } ${index !== 0 ? "pt-7.5" : ""}`}
-                        >
-                          <h5
-                            className={`texts_18_medium pt-0 ${
-                              isActive ? "text-head" : "text-second"
-                            }`}
-                          >
-                            {store.name || store.title}
-                          </h5>
-                          {hasSecondaryTitle && (
-                            <p className="texts_14_regular text-second pt-1">
-                              {store.title}
-                            </p>
-                          )}
-                          <p className="texts_14_regular text-head pt-2.75">
-                            {store.address}
-                          </p>
-                          {store.country && (
-                            <p className="texts_14_regular text-head">
-                              {store.country}
-                            </p>
-                          )}
-                          {store.phone && (
-                            <p className="texts_14_regular text-head">
-                              {store.phone}
-                            </p>
-                          )}
-                          {store.workingHours && (
-                            <p className="texts_14_regular text-head">
-                              {store.workingHours}
-                            </p>
-                          )}
-                          <span className="relative inline-block pt-5 text-[13px] font-medium uppercase text-head duration-300 after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-17 after:content-[''] after:bg-head hover:after:w-25.75">
-                            SEE ON THE MAP
-                          </span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="texts_14_regular text-head pt-7.5">
-                  No store locations found.
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="relative mt-8 xl:mt-0">
-            {isLoading ? (
-              <SkeletonBlock className="h-75 w-full rounded-none lg:h-188 lg:w-232.5" />
-            ) : activeStore ? (
-              <iframe
-                src={activeStore.mapEmbedUrl}
-                className="h-75 w-full lg:h-188 lg:w-232.5"
-                style={{ border: 0 }}
-                allowFullScreen=""
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title={activeStore.title}
-              ></iframe>
-            ) : (
-              <div className="flex h-75 w-full items-center justify-center border border-[#E4E4E4] text-head texts_14_regular lg:h-188 lg:w-232.5">
-                No map available
               </div>
             )}
-            {activeStore && (
-              <div
-                className=" mt-4 
-    md:absolute md:mt-0   
-    md:top-1/2 md:left-12.5 lg:left-41.5 
-    md:-translate-y-1/2 
-    w-full md:w-100    
-    py-6.75 px-7.75 
-    bg-white 
-    shadow-[0_0_25px_0_rgba(34,34,34,0.05)] 
-    rounded-sm
-    z-10"
-              >
-                <h5 className="texts_18_medium text-head flex  justify-between gap-4">
-                  {activeStore.name || activeStore.title}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStoreId(null)}
-                    className="cursor-pointer"
-                  >
-                    <IoClose />
-                  </button>
-                </h5>
-                {activeStore.title &&
-                  activeStore.title !== activeStore.name && (
-                    <p className="texts_14_regular text-second pt-1">
-                      {activeStore.title}
+            {found.length === 0 && (
+              <p className="py-6 texts_16_regular text-second">
+                No store there yet
+              </p>
+            )}
+            <ul className="divide-y divide-footer border-y border-footer lg:max-h-[600px] lg:overflow-y-auto">
+              {found.map((store) => (
+                <li
+                  key={store.id}
+                  className={`border-l-2 py-5 pl-5 ${store === active ? "border-l-head" : "border-l-transparent"}`}
+                >
+                  <h2 className="texts_18_medium text-head">
+                    <button
+                      type="button"
+                      aria-pressed={store === active}
+                      onClick={() => setSelectedId(store.id)}
+                      className="text-left hover:text-red"
+                    >
+                      {store.name || store.title}
+                    </button>
+                  </h2>
+                  <p className="pt-1 texts_14_regular text-head">
+                    {[store.address, store.city].filter(Boolean).join(", ")}
+                  </p>
+                  {store.workingHours && (
+                    <p className="texts_14_regular text-second">
+                      {store.workingHours}
                     </p>
                   )}
-                <p className="texts_14_regular text-head pt-2.75">
-                  {activeStore.address}
-                </p>
-                {activeStore.country && (
-                  <p className="texts_14_regular text-head">
-                    {activeStore.country}
+                  <p className="flex flex-wrap gap-x-5 pt-1 texts_14_medium text-head">
+                    {store.phone && (
+                      <a href={`tel:${store.phone}`} className="hover:text-red">
+                        {store.phone}
+                      </a>
+                    )}
+                    {store.mapLink && (
+                      <a
+                        href={store.mapLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4 hover:text-red"
+                      >
+                        Directions
+                      </a>
+                    )}
                   </p>
-                )}
-                {activeStore.phone && (
-                  <p className="texts_14_regular text-head">
-                    {activeStore.phone}
-                  </p>
-                )}
-                {activeStore.workingHours && (
-                  <p className="texts_14_regular text-head">
-                    {activeStore.workingHours}
-                  </p>
-                )}
-                {activeStore.mapLink && (
-                  <a
-                    href={activeStore.mapLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="relative inline-block pt-5 text-[13px] font-medium uppercase text-head duration-300 after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-17 after:content-[''] after:bg-head hover:after:w-25.75"
-                  >
-                    SEE ON THE MAP
-                  </a>
-                )}
-              </div>
-            )}
+                </li>
+              ))}
+            </ul>
           </div>
+          {active?.mapEmbedUrl && (
+            <iframe
+              key={active.id}
+              src={active.mapEmbedUrl}
+              title={`Map of ${active.name || active.title}`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="h-[360px] w-full border-0 bg-secondbg lg:h-[600px]"
+            />
+          )}
         </div>
-      </Container>
-    </div>
+      )}
+    </Container>
   );
 };
 
-export default Store_location;
+export default StoreLocation;

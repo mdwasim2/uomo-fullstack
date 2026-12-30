@@ -1,167 +1,128 @@
 "use client";
 
-import React, { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { submitContactApi } from "@/api/apiInstans";
+import { errorMessage } from "@/api/axios";
+import Container from "@/component/common/Container";
+import Field from "@/component/common/Field";
+import SocialLinks from "@/component/common/SocialLinks";
+import UnderlineLink from "@/component/layouts/home/UnderlineLink";
+import { useSettings } from "@/lib/settingsContext";
+
+const EMPTY = { name: "", email: "", message: "" };
 
 const Contact = () => {
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    message: "",
+  const { store } = useSettings();
+  const [form, setForm] = useState(EMPTY);
+  const set = (key) => (event) =>
+    setForm({ ...form, [key]: event.target.value });
+
+  const mutation = useMutation({
+    mutationFn: () => submitContactApi({ ...form, source: "contact-page" }),
+    onSuccess: () => setForm(EMPTY),
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
-  const handleInputChange = (field) => (event) => {
-    const value = event.target.value;
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setError("");
-    setSuccess("");
-
-    if (!form.name.trim()) {
-      setError("Name is required");
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(form.email.trim())) {
-      setError("Please enter a valid email address");
-      return;
-    }
-
-    if (!form.message.trim() || form.message.trim().length < 10) {
-      setError("Message must be at least 10 characters");
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-
-      const response = await submitContactApi({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        message: form.message.trim(),
-        source: "contact-page",
-      });
-
-      setSuccess(
-        response?.message || "Your message has been sent successfully",
-      );
-      setForm({ name: "", email: "", message: "" });
-    } catch (submitError) {
-      setError(
-        submitError?.response?.data?.message ||
-          "Failed to send message. Please try again.",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const details = [
+    store.phone && ["Call", store.phone, `tel:${store.phone}`],
+    store.email && ["Write", store.email, `mailto:${store.email}`],
+    store.address && ["Visit", store.address],
+    store.hours && ["Hours", store.hours],
+  ].filter(Boolean);
 
   return (
-    <div className="px-4 md:px-20 lg:px-0 my-15 lg:my-[96px]">
-      <h3 className="text-2xl font-bold lg:head_35_bold text-head uppercase lg:ml-[495px] pb-5  pt-[80px] lg:pb-2 lg:pt-[50px]  ">
-        Contact Us
-      </h3>
-
-      <div className="lg:mt-8">
-        <iframe
-          src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d3652.1434556075847!2d90.38051569046019!3d23.742263248988838!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3755b8b7a55cd36f%3A0xfcc5b021faff43ea!2sCreative%20IT%20Institute!5e0!3m2!1sen!2sbd!4v1773303535456!5m2!1sen!2sbd"
-          width="100%"
-          height="550"
-          style={{ border: 0 }}
-          allowFullScreen=""
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-        ></iframe>
-      </div>
-      <div className="lg:w-[930px] mx-auto mt-[50px] ">
-        <div className="flex flex-col  lg:flex-row gap-x-[198px]">
-          <div className="w-[282px]">
-            <h4 className="head_26_medium text-head">Store in London</h4>
-            <p className="texts_14_regular text-head pt-[23px]">
-              1418 River Drive, Suite 35 Cottonhall, CA 9622
-            </p>
-            <p className="texts_14_regular text-head">United States</p>
-            <p className="texts_14_regular text-head pt-[32px]">
-              sale@uomo.com
-            </p>
-            <p className="texts_14_regular text-head">+1 246-345-0695</p>
-          </div>
-          <div className="w-[282px] pt-5 lg:pt-0">
-            <h4 className="head_26_medium text-head">Store in Istanbul</h4>
-            <p className="texts_14_regular text-head pt-[23px]">
-              1418 River Drive, Suite 35 Cottonhall, CA 9622
-            </p>
-            <p className="texts_14_regular text-head">United States</p>
-            <p className="texts_14_regular text-head pt-[32px]">
-              sale@uomo.com
-            </p>
-            <p className="texts_14_regular text-head">+1 246-345-0695</p>
+    <Container className="pb-16 pt-10 lg:pb-24 lg:pt-16">
+      <h1 className="head_35_bold pb-8 text-head lg:pb-12">Contact us</h1>
+      <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-24">
+        <div>
+          {details.length > 0 && (
+            <dl className="space-y-6 pb-8">
+              {details.map(([label, value, href]) => (
+                <div key={label}>
+                  <dt className="texts_14_regular text-second">{label}</dt>
+                  <dd className="whitespace-pre-line texts_18_medium text-head">
+                    {href ? (
+                      <a href={href} className="hover:text-red">
+                        {value}
+                      </a>
+                    ) : (
+                      value
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <SocialLinks className="-ml-3 flex flex-wrap pb-8" />
+          <p className="pb-4 texts_16_regular text-second">
+            Asking about an order? Have its number ready, or check where it is.
+          </p>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <UnderlineLink to="/cart/order-tracking">
+              Track an order
+            </UnderlineLink>
+            <UnderlineLink to="/store-locator">Find a store</UnderlineLink>
+            <UnderlineLink to="/faq">FAQ</UnderlineLink>
           </div>
         </div>
-        <form className="space-y-3 lg:space-y-7.5" onSubmit={handleSubmit}>
-          <h4 className="head_26_medium text-head mt-[62px]">Get In Touch</h4>
-
-          {/* Floating Label Name Input */}
-          <div className="input-container w-full">
-            <input
-              type="text"
-              placeholder=" "
-              className="input"
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            mutation.mutate();
+          }}
+          className="space-y-5"
+        >
+          <h2 className="head_26_medium text-head">Send a message</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Name"
+              required
+              autoComplete="name"
+              maxLength={120}
               value={form.name}
-              onChange={handleInputChange("name")}
+              onChange={set("name")}
             />
-            <label className="label">Name *</label>
-          </div>
-
-          {/* Email Input */}
-          <div className="input-container w-full">
-            <input
+            <Field
+              label="Email"
               type="email"
-              placeholder=" "
-              className="input"
+              required
+              autoComplete="email"
               value={form.email}
-              onChange={handleInputChange("email")}
+              onChange={set("email")}
             />
-            <label className="label">Email address * </label>
           </div>
-          {/* Review Textarea */}
-
-          <div className="textarea-container w-full">
-            <textarea
-              id="message"
-              placeholder=" "
-              className="textarea"
-              value={form.message}
-              onChange={handleInputChange("message")}
-            ></textarea>
-            <label htmlFor="message" className="textarea-label">
-              Your Message
-            </label>
-          </div>
-
-          {error ? <p className="text-[13px] text-red-500">{error}</p> : null}
-          {success ? (
-            <p className="text-[13px] text-green-600">{success}</p>
-          ) : null}
-
-          {/* Submit Button */}
+          <Field
+            as="textarea"
+            label="Message"
+            required
+            maxLength={5000}
+            value={form.message}
+            onChange={set("message")}
+          />
+          <p
+            role="status"
+            className={`texts_14_regular ${mutation.isError ? "text-red" : "text-head"}`}
+          >
+            {mutation.isError &&
+              errorMessage(mutation.error, "Your message could not be sent.")}
+            {mutation.isSuccess &&
+              "Your message is sent. We will reply by email."}
+          </p>
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="bg-head text-white px-10 lg:px-0 texts_14_medium h-12 lg:w-[280px] lg:h-[60px] cursor-pointer"
+            disabled={
+              mutation.isPending ||
+              !form.name.trim() ||
+              !form.email.trim() ||
+              form.message.trim().length < 10
+            }
+            className="btn"
           >
-            {isSubmitting ? "SENDING..." : "SUBMIT"}
+            Send message
           </button>
         </form>
       </div>
-    </div>
+    </Container>
   );
 };
 

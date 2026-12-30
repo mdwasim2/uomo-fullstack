@@ -1,35 +1,31 @@
-import {
-  fetchBanners,
-  fetchCategories,
-  fetchHomeProducts,
-  fetchLimitedEditions,
-  fetchSpringCollections,
-  fetchTopProducts,
-} from "@/api/serverFetch";
-import HomeView from "@/views/HomeView";
+import { fetchHome, fetchSettings } from "@/api/serverFetch";
+import EmptyState from "@/component/common/EmptyState";
+import HomeSections from "@/component/layouts/home/HomeSections";
+
+export const metadata = { alternates: { canonical: "/" } };
 
 const Page = async () => {
-  const [homeProducts, limitedEditions, banners, springCollections, categories] =
-    await Promise.all([
-      fetchHomeProducts(),
-      fetchLimitedEditions(),
-      fetchBanners(),
-      fetchSpringCollections(),
-      fetchCategories(),
-    ]);
-  const topProducts = await fetchTopProducts(homeProducts);
+  const [sections, { store }] = await Promise.all([
+    fetchHome(),
+    fetchSettings(),
+  ]);
 
   return (
-    <HomeView
-      homeProducts={homeProducts}
-      topProducts={topProducts}
-      limitedEditions={limitedEditions}
-      categories={Array.isArray(categories) ? categories : undefined}
-      banners={Array.isArray(banners) ? banners : undefined}
-      springCollections={
-        Array.isArray(springCollections) ? springCollections : undefined
-      }
-    />
+    <div className="pb-12 lg:pb-24">
+      {sections[0]?.type !== "hero" && (
+        <h1 className="sr-only">{store.name}</h1>
+      )}
+      {sections.length ? (
+        <HomeSections sections={sections} />
+      ) : (
+        <EmptyState
+          title="Browse the store"
+          text="See everything we have in one place."
+          to="/shop"
+          action="Shop all"
+        />
+      )}
+    </div>
   );
 };
 

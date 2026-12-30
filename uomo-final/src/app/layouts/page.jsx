@@ -8,7 +8,7 @@ import {
 } from "@/helper/layoutVariants";
 
 export const metadata = {
-  title: "All Layouts | Uomo",
+  title: "All layouts",
   robots: { index: false, follow: true },
 };
 
@@ -20,8 +20,8 @@ const groups = [
 ];
 
 const Page = () => (
-  <Container className="mt-[85px] py-12 lg:py-20">
-    <h1 className="head_35_bold pb-10 text-head">All Layouts</h1>
+  <Container className="py-12 lg:py-20">
+    <h1 className="head_35_bold pb-10 text-head">All layouts</h1>
     <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
       {groups.map(([title, links]) => (
         <section key={title}>

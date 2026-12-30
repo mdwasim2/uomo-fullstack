@@ -1,7 +1,12 @@
-import Store_location from "@/component/storeLocator/Store_location";
+import StoreLocation from "@/component/storeLocator/Store_location";
+import { pageMetadata } from "@/lib/seo";
 
-const Page = () => {
-  return <Store_location />;
-};
+export const metadata = pageMetadata({
+  title: "Find a store",
+  description: "Addresses, opening hours and directions.",
+  path: "/store-locator",
+});
+
+const Page = () => <StoreLocation />;
 
 export default Page;

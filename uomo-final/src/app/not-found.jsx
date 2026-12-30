@@ -1,7 +1,7 @@
 import NotFoundPage from "@/component/common/NotFoundPage";
 
-const NotFound = () => {
-  return <NotFoundPage />;
-};
+export const metadata = { title: "Page not found" };
+
+const NotFound = () => <NotFoundPage />;
 
 export default NotFound;

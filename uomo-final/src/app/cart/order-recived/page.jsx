@@ -1,7 +1,12 @@
-import OrderReceivedPage from "@/component/shopMain/shopPage/shopInfo/ShopInfo";
+import { Suspense } from "react";
+import ShopInfo from "@/component/shopMain/shopPage/shopInfo/ShopInfo";
 
-const Page = () => {
-  return <OrderReceivedPage />;
-};
+export const metadata = { title: "Order received" };
+
+const Page = () => (
+  <Suspense>
+    <ShopInfo />
+  </Suspense>
+);
 
 export default Page;

@@ -9,17 +9,15 @@ import "swiper/css";
 import "swiper/css/pagination";
 import Images from "@/component/common/Images";
 import Container from "@/component/common/Container";
-import useSearchingItems from "@/store/searchingItems";
 import { formatBDT } from "@/lib/money";
+import { productPath, shopPath } from "@/lib/product";
 
-export const productPath = (product) =>
-  `/shop-single/${product?.slug || product?.id}`;
 export const categoryPath = (category) =>
-  `/shop?category=${encodeURIComponent(category?.title || "")}`;
+  shopPath({ category: category?.title });
 
 const Eyebrow = ({ children }) =>
   children ? (
-    <p className="flex items-center gap-3 texts_14_medium uppercase text-[var(--accent)]">
+    <p className="flex items-center gap-3 texts_14_medium uppercase text-[var(--accent-text)]">
       <span className="h-0.5 w-10 bg-[var(--accent)]" />
       {children}
     </p>
@@ -52,7 +50,11 @@ const Split = ({ hero, products, boxed }) => (
           >
             <div className="py-10">
               <Eyebrow>{hero.eyebrow}</Eyebrow>
-              <h1 className={titleClass}>{hero.title}</h1>
+              {index === 0 ? (
+                <h1 className={titleClass}>{hero.title}</h1>
+              ) : (
+                <p className={titleClass}>{hero.title}</p>
+              )}
               <p className="mb-6 max-w-[420px] texts_16_regular opacity-80">
                 {hero.text || product.title}
               </p>
@@ -152,7 +154,7 @@ const Mosaic = ({ hero, products, categories }) => {
             imgAlt={tile.label}
             priority={index === 0}
             sizes="(min-width: 768px) 50vw, 100vw"
-            className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+            className="absolute inset-0 h-full w-full object-cover object-top"
           />
           <span className="absolute bottom-0 left-0 max-w-full bg-white px-6 py-4 text-head">
             {index === 0 ? (
@@ -226,7 +228,7 @@ const Sidebar = ({ hero, products, categories, images }) => (
           <li key={item._id} className="border-t border-footer">
             <Link
               to={categoryPath(item)}
-              className="block py-3 texts_14_regular text-head hover:text-[var(--accent)]"
+              className="block py-3 texts_14_regular text-head hover:text-[var(--accent-text)]"
             >
               {item.title}
             </Link>
@@ -267,7 +269,7 @@ const Sidebar = ({ hero, products, categories, images }) => (
           <span className="truncate pt-3 texts_14_regular text-head">
             {product.title}
           </span>
-          <span className="texts_14_medium text-[var(--accent)]">
+          <span className="texts_14_medium text-[var(--accent-text)]">
             {formatBDT(product.price)}
           </span>
         </Link>
@@ -278,15 +280,11 @@ const Sidebar = ({ hero, products, categories, images }) => (
 
 const Search = ({ hero, categories }) => {
   const [term, setTerm] = useState("");
-  const setSearchingValue = useSearchingItems(
-    (state) => state.setSearchingValue,
-  );
   const navigate = useNavigate();
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    setSearchingValue(term.trim());
-    navigate("/shop");
+    navigate(shopPath({ search: term.trim() }));
   };
 
   return (
@@ -311,7 +309,7 @@ const Search = ({ hero, categories }) => {
         <button
           type="submit"
           aria-label="Search"
-          className="cursor-pointer bg-[var(--accent)] px-6 text-white"
+          className="bg-[var(--accent)] px-6 text-white"
         >
           <IoSearchOutline size={22} />
         </button>
@@ -336,9 +334,9 @@ const Showcase = ({ hero, products }) => {
   return (
     <div className="bg-[var(--tint)]">
       <Container
-        className={`flex flex-col items-center gap-4 py-10 text-center text-head ${hero.full ? "lg:min-h-[calc(100vh-85px)] lg:justify-center" : ""}`}
+        className={`flex flex-col items-center gap-4 py-10 text-center text-head ${hero.full ? "lg:min-h-[calc(100vh-86px)] lg:justify-center" : ""}`}
       >
-        <p className="texts_14_medium uppercase text-[var(--accent)]">
+        <p className="texts_14_medium uppercase text-[var(--accent-text)]">
           {product.category}
         </p>
         <h1 className="max-w-[900px] text-[30px] font-bold leading-tight lg:text-[54px]">
@@ -355,7 +353,7 @@ const Showcase = ({ hero, products }) => {
           <span className="head_26_medium">{formatBDT(product.price)}</span>
           <Link
             to={productPath(product)}
-            className="bg-[var(--accent)] px-10 py-4 texts_14_medium text-white"
+            className="bg-[var(--accent-text)] px-10 py-4 texts_14_medium text-white"
           >
             VIEW PRODUCT
           </Link>

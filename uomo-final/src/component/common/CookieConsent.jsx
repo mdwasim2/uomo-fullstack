@@ -1,40 +1,61 @@
-import React from "react";
-import Link from "next/link";
+"use client";
 
-export const COOKIE_CONSENT_KEY = "uomo-cookie-consent-accepted";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import useHydrated from "@/coustomHook/useHydrated";
+import { usePublishedPages } from "@/lib/settingsContext";
 
-const CookieConsent = ({ onAccept }) => {
-  const handleAccept = () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(COOKIE_CONSENT_KEY, "true");
+const ACCEPTED_KEY = "uomo-cookie-consent-accepted";
+
+const wasAccepted = () => {
+  try {
+    return localStorage.getItem(ACCEPTED_KEY) === "true";
+  } catch {
+    return true;
+  }
+};
+
+const CookieConsent = () => {
+  const isHydrated = useHydrated();
+  const [isClosed, setIsClosed] = useState(false);
+  const policy = usePublishedPages().find(({ slug }) =>
+    /privacy|cookie/.test(slug),
+  );
+
+  if (!isHydrated || isClosed || wasAccepted()) return null;
+
+  const accept = () => {
+    try {
+      localStorage.setItem(ACCEPTED_KEY, "true");
+    } catch {
+      // Without storage the notice returns on the next visit
     }
-
-    if (typeof onAccept === "function") {
-      onAccept();
-    }
+    setIsClosed(true);
   };
 
   return (
-    <div className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-3 z-[1200] w-[calc(100%-24px)] rounded bg-head p-4 shadow-[0_8px_32px_rgba(0,0,0,0.25)] sm:bottom-6 sm:right-6 sm:w-[300px] sm:p-6">
-      <p className="mb-4 text-white/90 texts_14_regular sm:mb-5">
-        In order to provide you a personalized shopping experience, our site
-        uses cookies. By continuing to use this site, you are agreeing to our{" "}
-        <Link
-          href="/elements/terms"
-          className="cursor-pointer text-white underline underline-offset-2 transition-colors duration-200 texts_14_regular hover:text-white/70"
-        >
-          cookie policy.
-        </Link>
+    <section
+      aria-label="Cookies"
+      className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-[780] flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-footer bg-white px-4 py-3 lg:bottom-0"
+    >
+      <p className="texts_14_regular text-head">
+        We use cookies to keep you signed in and remember your cart.
+        {policy && (
+          <>
+            {" "}
+            <Link
+              to={`/${policy.slug}`}
+              className="underline underline-offset-4"
+            >
+              {policy.title}
+            </Link>
+          </>
+        )}
       </p>
-
-      <button
-        type="button"
-        onClick={handleAccept}
-        className="w-full rounded bg-second/30 py-3 font-semibold uppercase tracking-[2px] text-white transition-colors duration-200 texts_13_regular hover:bg-second/50 sm:py-[14px]"
-      >
-        Accept
+      <button type="button" onClick={accept} className="btn min-h-10 px-6">
+        OK
       </button>
-    </div>
+    </section>
   );
 };
 

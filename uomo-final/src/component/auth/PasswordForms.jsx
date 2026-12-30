@@ -4,17 +4,19 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { forgotPasswordApi, resetPasswordApi } from "@/api/apiInstans";
-
-const inputClass =
-  "w-full border-2 border-footer px-4 py-4 texts_14_regular text-head outline-none focus:border-head";
+import { errorMessage } from "@/api/axios";
+import Field from "@/component/common/Field";
 
 const Shell = ({ title, intro, children }) => (
-  <section className="mx-auto mt-[85px] w-full max-w-[560px] px-4 py-16 lg:py-24">
+  <section className="mx-auto w-full max-w-[520px] px-4 py-12 lg:py-20">
     <h1 className="head_35_bold pb-4 text-center text-head">{title}</h1>
     <p className="pb-8 text-center texts_14_regular text-second">{intro}</p>
     {children}
     <p className="pt-6 text-center">
-      <Link to="/login-register" className="texts_14_regular text-head underline">
+      <Link
+        to="/login-register"
+        className="texts_14_regular text-head underline"
+      >
         Back to log in
       </Link>
     </p>
@@ -31,17 +33,11 @@ const Feedback = ({ error, message }) => (
 );
 
 const messageFrom = (mutation, fallback) =>
-  mutation.isError
-    ? mutation.error?.response?.data?.message || fallback
-    : "";
+  mutation.isError ? errorMessage(mutation.error, fallback) : "";
 
 const SubmitButton = ({ pending, children }) => (
-  <button
-    type="submit"
-    disabled={pending}
-    className="w-full cursor-pointer bg-head py-5 texts_14_medium text-white disabled:opacity-50"
-  >
-    {pending ? "PLEASE WAIT..." : children}
+  <button type="submit" disabled={pending} className="btn w-full">
+    {pending ? "Please wait" : children}
   </button>
 );
 
@@ -51,7 +47,7 @@ export const ForgotPasswordForm = () => {
 
   return (
     <Shell
-      title="Reset Your Password"
+      title="Reset your password"
       intro="Enter the email on your account and we will send you a reset link."
     >
       <form
@@ -61,21 +57,19 @@ export const ForgotPasswordForm = () => {
           mutation.mutate(email.trim());
         }}
       >
-        <input
+        <Field
+          label="Email address"
           type="email"
           required
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          aria-label="Email address"
-          placeholder="Email address"
-          className={inputClass}
         />
         <Feedback
           error={messageFrom(mutation, "Could not send the reset link.")}
           message={mutation.data?.message}
         />
-        <SubmitButton pending={mutation.isPending}>SEND LINK</SubmitButton>
+        <SubmitButton pending={mutation.isPending}>Send link</SubmitButton>
       </form>
     </Shell>
   );
@@ -95,41 +89,37 @@ export const ResetPasswordForm = ({ token }) => {
   };
 
   if (mutation.isSuccess) {
-    return <Shell title="Password Updated" intro={mutation.data.message} />;
+    return <Shell title="Password changed" intro={mutation.data.message} />;
   }
 
   return (
-    <Shell title="Choose a New Password" intro="Use at least 6 characters.">
+    <Shell title="Choose a new password" intro="Use at least 8 characters.">
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <input
+        <Field
+          label="New password"
           type="password"
           required
-          minLength={6}
+          minLength={8}
           autoComplete="new-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          aria-label="New password"
-          placeholder="New password"
-          className={inputClass}
         />
-        <input
+        <Field
+          label="Confirm new password"
           type="password"
           required
           autoComplete="new-password"
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
-          aria-label="Confirm new password"
-          placeholder="Confirm new password"
-          className={inputClass}
         />
         <Feedback
           error={
             mismatch
-              ? "The passwords do not match."
+              ? "The passwords do not match"
               : messageFrom(mutation, "Could not update your password.")
           }
         />
-        <SubmitButton pending={mutation.isPending}>SAVE PASSWORD</SubmitButton>
+        <SubmitButton pending={mutation.isPending}>Save password</SubmitButton>
       </form>
     </Shell>
   );

@@ -7,313 +7,208 @@ import {
   removeCartItemApi,
   updateCartItemApi,
 } from "@/api/apiInstans";
+import { errorMessage } from "@/api/axios";
+import { normalizeProduct, toCartItem } from "@/lib/product";
 import useAuthStore from "@/store/authSlice";
+import { toast } from "@/store/toast";
 
-const getAuthState = () => useAuthStore.getState();
+const isSignedIn = () => Boolean(useAuthStore.getState().accessToken);
 
-const hasAccessToken = () => {
-  const auth = getAuthState();
-  return Boolean(auth?.accessToken);
-};
-
-const normalizeCartItems = (cartPayload) => {
-  const items = Array.isArray(cartPayload?.items) ? cartPayload.items : [];
-
-  return items
-    .map((item) => {
-      const product = item?.product || {};
-      const productId =
-        typeof product === "string"
-          ? product
-          : product?._id || product?.id || item?.productId || item?.id;
-
-      if (!productId) return null;
-
-      const images =
-        Array.isArray(product?.images) && product.images.length > 0
-          ? product.images
-          : product?.image
-            ? [product.image]
-            : [];
-
-      const thumbnail = images[0] || product?.thumbnail || product?.image || "";
-
-      const category =
-        typeof product?.category === "string"
-          ? product.category
-          : product?.category?.name || "";
-
+const fromServer = (cart) =>
+  (cart?.items || [])
+    .filter((line) => line.product)
+    .map((line) => {
+      const product = normalizeProduct(line.product);
+      const variant = line.variantId
+        ? product.variants.find((item) => item._id === line.variantId) || {
+            _id: line.variantId,
+            color: line.color,
+            size: line.size,
+            stock: line.stock,
+          }
+        : null;
       return {
-        id: item?.variantId
-          ? `${String(productId)}-${String(item.variantId)}`
-          : String(productId),
-        productId: String(productId),
-        variantId: item?.variantId ? String(item.variantId) : "",
-        title: product?.name || product?.title || "Product",
-        name: product?.name || product?.title || "Product",
-        price: Number(item?.price ?? product?.price ?? 0),
-        quantity: Math.max(1, Number(item?.quantity) || 1),
-        thumbnail,
-        images,
-        category,
-        color: item?.color || "",
-        size: item?.size || "",
-        sku: item?.sku || "",
+        ...toCartItem(product, variant, line.quantity),
+        price: line.price,
+        // The API checks the stock again at checkout
+        stock: line.stock ?? null,
       };
-    })
-    .filter(Boolean);
-};
+    });
 
-const resolveCartIdentity = (itemId, cartItems) => {
-  const matched = cartItems.find((item) => String(item.id) === String(itemId));
-  if (!matched) {
-    return {
-      productId: String(itemId),
-      variantId: "",
-    };
-  }
+const toServer = (item) => ({
+  product: item.productId,
+  variantId: item.variantId || undefined,
+  quantity: item.quantity,
+});
 
-  return {
-    productId: String(matched.productId || matched.id),
-    variantId: matched.variantId ? String(matched.variantId) : "",
-  };
-};
+const withinStock = (quantity, stock) =>
+  Math.max(1, Math.min(quantity, stock ?? 999, 999));
 
-const createLocalCartItem = (item, productId, quantityToAdd) => {
-  const variantId = item?.variantId ? String(item.variantId) : "";
-  const itemId = String(
-    item?.id || (variantId ? `${String(productId)}-${variantId}` : productId),
+const withLine = (items, line) => {
+  const existing = items.find((item) => item.id === line.id);
+  if (!existing) return [...items, line];
+  return items.map((item) =>
+    item.id === line.id
+      ? {
+          ...item,
+          ...line,
+          quantity: withinStock(item.quantity + line.quantity, line.stock),
+        }
+      : item,
   );
-
-  const images =
-    Array.isArray(item?.images) && item.images.length > 0
-      ? item.images
-      : item?.image
-        ? [item.image]
-        : [];
-
-  return {
-    ...item,
-    id: itemId,
-    productId: String(productId),
-    variantId,
-    title: item?.title || item?.name || "Product",
-    name: item?.name || item?.title || "Product",
-    price: Number(item?.price || 0),
-    quantity: quantityToAdd,
-    images,
-    thumbnail: item?.thumbnail || images[0] || "",
-    category: item?.category || "",
-    color: item?.color || "",
-    size: item?.size || "",
-    sku: item?.sku || "",
-  };
-};
-
-const addItemLocally = (state, nextItem, quantityToAdd) => {
-  const existing = state.cartItems.find((i) => i.id === nextItem.id);
-
-  if (existing) {
-    return {
-      cartItems: state.cartItems.map((i) =>
-        i.id === nextItem.id
-          ? { ...i, quantity: (i.quantity || 1) + quantityToAdd }
-          : i,
-      ),
-    };
-  }
-
-  return {
-    cartItems: [...state.cartItems, nextItem],
-  };
 };
 
 const useCartStore = create(
   persist(
-    (set, get) => ({
-      cartItems: [],
-      isSyncing: false,
-
-      syncCart: async () => {
-        if (!hasAccessToken()) return;
-
-        set({ isSyncing: true });
+    (set, get) => {
+      /** Show a change at once, then save it; undo it if the API refuses. */
+      const save = async (nextItems, request) => {
+        const previous = get().cartItems;
+        set({ cartItems: nextItems });
+        if (!isSignedIn()) {
+          set({ isSaved: false });
+          return true;
+        }
         try {
-          const cart = await fetchCartApi();
-          set({ cartItems: normalizeCartItems(cart) });
+          await request();
+          return true;
         } catch (error) {
-          console.log(error);
-        } finally {
-          set({ isSyncing: false });
-        }
-      },
-
-      addToCart: async (item) => {
-        const quantityToAdd = Math.max(1, Number(item?.quantity) || 1);
-        const productId = item?.productId || item?.id || item?._id;
-        if (!productId) return;
-
-        const nextItem = createLocalCartItem(item, productId, quantityToAdd);
-
-        if (!hasAccessToken()) {
-          set((state) => addItemLocally(state, nextItem, quantityToAdd));
-          return;
-        }
-
-        set((state) => addItemLocally(state, nextItem, quantityToAdd));
-
-        try {
-          await addCartItemApi({
-            product: productId,
-            quantity: quantityToAdd,
-            price: Number(item?.price || 0),
-            variantId: item?.variantId,
-            color: item?.color,
-            size: item?.size,
-            sku: item?.sku,
-          });
-          await get().syncCart();
-        } catch (error) {
-          set((state) => {
-            const current = state.cartItems.find((i) => i.id === nextItem.id);
-            if (!current) return state;
-
-            const nextQuantity = (current.quantity || 1) - quantityToAdd;
-
-            if (nextQuantity < 1) {
-              return {
-                cartItems: state.cartItems.filter((i) => i.id !== nextItem.id),
-              };
-            }
-
-            return {
-              cartItems: state.cartItems.map((i) =>
-                i.id === nextItem.id ? { ...i, quantity: nextQuantity } : i,
-              ),
-            };
-          });
-          console.log(error);
-        }
-      },
-
-      removeFromCart: async (id) => {
-        if (!hasAccessToken()) {
-          set((state) => ({
-            cartItems: state.cartItems.filter((item) => item.id !== id),
-          }));
-          return;
-        }
-
-        const previousCartItems = get().cartItems;
-        const currentItem = previousCartItems.find(
-          (item) => String(item.id) === String(id),
-        );
-        if (!currentItem) return;
-
-        set((state) => ({
-          cartItems: state.cartItems.filter(
-            (item) => String(item.id) !== String(id),
-          ),
-        }));
-
-        try {
-          const { productId, variantId } = resolveCartIdentity(
-            id,
-            previousCartItems,
+          set({ cartItems: previous });
+          toast(
+            errorMessage(error, "Your cart could not be updated."),
+            "error",
           );
-          await removeCartItemApi(productId, variantId);
-          await get().syncCart();
-        } catch (error) {
-          set({ cartItems: previousCartItems });
-          console.log(error);
+          return false;
         }
-      },
+      };
 
-      updateQuantity: async (id, quantity) => {
-        if (!hasAccessToken()) {
-          set((state) => {
-            if (quantity < 1) {
-              return {
-                cartItems: state.cartItems.filter((item) => item.id !== id),
-              };
+      return {
+        cartItems: [],
+        couponCode: "",
+        // Whether these lines are already in the signed-in customer's cart
+        isSaved: false,
+
+        /** Load the saved cart, first adding what was picked before sign-in. */
+        syncCart: async () => {
+          if (!isSignedIn()) return;
+          try {
+            let saved = fromServer(await fetchCartApi());
+            if (!get().isSaved) {
+              // One at a time, because they all change the same cart
+              for (const line of get().cartItems) {
+                const match = saved.find((item) => item.id === line.id);
+                const missing = line.quantity - (match?.quantity || 0);
+                if (missing > 0) {
+                  await addCartItemApi(
+                    toServer({ ...line, quantity: missing }),
+                  ).catch(() => null);
+                }
+              }
+              saved = fromServer(await fetchCartApi());
             }
-            return {
-              cartItems: state.cartItems.map((item) =>
-                item.id === id ? { ...item, quantity } : item,
-              ),
-            };
-          });
-          return;
-        }
-
-        const previousCartItems = get().cartItems;
-        const currentItem = previousCartItems.find(
-          (item) => String(item.id) === String(id),
-        );
-        if (!currentItem) return;
-
-        set((state) => {
-          if (quantity < 1) {
-            return {
-              cartItems: state.cartItems.filter(
-                (item) => String(item.id) !== String(id),
-              ),
-            };
+            set({ cartItems: saved, isSaved: true });
+          } catch {
+            // Keep showing the lines we have; checkout prices them again
           }
+        },
 
-          return {
-            cartItems: state.cartItems.map((item) =>
-              String(item.id) === String(id) ? { ...item, quantity } : item,
-            ),
-          };
-        });
+        addToCart: (line) =>
+          save(withLine(get().cartItems, line), () =>
+            addCartItemApi(toServer(line)),
+          ),
 
-        try {
-          const { productId, variantId } = resolveCartIdentity(
-            id,
-            previousCartItems,
+        removeFromCart: (id) => {
+          const line = get().cartItems.find((item) => item.id === id);
+          if (!line) return false;
+          return save(
+            get().cartItems.filter((item) => item.id !== id),
+            () => removeCartItemApi(line.productId, line.variantId),
           );
+        },
 
-          if (quantity < 1) {
-            await removeCartItemApi(productId, variantId);
-          } else {
-            await updateCartItemApi(productId, {
-              quantity,
-              price: Number(currentItem?.price || 0),
-              variantId,
-              color: currentItem?.color,
-              size: currentItem?.size,
-              sku: currentItem?.sku,
+        updateQuantity: (id, wanted) => {
+          const line = get().cartItems.find((item) => item.id === id);
+          if (!line) return false;
+          const quantity = withinStock(wanted, line.stock);
+          return save(
+            get().cartItems.map((item) =>
+              item.id === id ? { ...item, quantity } : item,
+            ),
+            () =>
+              updateCartItemApi(
+                line.productId,
+                toServer({ ...line, quantity }),
+              ),
+          );
+        },
+
+        clearCart: async () => {
+          const isCleared = await save([], clearCartApi);
+          if (isCleared) set({ couponCode: "" });
+        },
+
+        /** Prices from a quote replace the ones saved with the cart. */
+        applyPrices: (lines) => {
+          const prices = new Map(
+            lines.map((line) => [
+              line.variantId
+                ? `${line.product}-${line.variantId}`
+                : String(line.product),
+              line.price,
+            ]),
+          );
+          const items = get().cartItems;
+          if (
+            items.some(
+              (item) =>
+                prices.has(item.id) && prices.get(item.id) !== item.price,
+            )
+          ) {
+            set({
+              cartItems: items.map((item) => ({
+                ...item,
+                price: prices.get(item.id) ?? item.price,
+              })),
             });
           }
+        },
 
-          await get().syncCart();
-        } catch (error) {
-          set({ cartItems: previousCartItems });
-          console.log(error);
-        }
-      },
+        setCouponCode: (couponCode) => set({ couponCode }),
 
-      clearCart: async () => {
-        if (!hasAccessToken()) {
-          set({ cartItems: [] });
-          return;
-        }
-
-        try {
-          await clearCartApi();
-          set({ cartItems: [] });
-        } catch (error) {
-          console.log(error);
-        }
-      },
-
-      resetCart: () => set({ cartItems: [] }),
-    }),
+        /** Forget the cart here without touching the one on the server. */
+        resetCart: () =>
+          set({ cartItems: [], couponCode: "", isSaved: isSignedIn() }),
+      };
+    },
     {
       name: "cart-storage",
+      version: 1,
+      // Carts saved by the previous version have the same id and quantity
+      migrate: (state) => ({
+        cartItems: (state?.cartItems || [])
+          .filter((item) => /^[0-9a-f]{24}$/i.test(item?.productId || ""))
+          .map((item) => ({
+            id: item.id,
+            productId: item.productId,
+            variantId: item.variantId || "",
+            slug: item.slug || "",
+            title: item.title || item.name || "",
+            price: Number(item.price || 0),
+            thumbnail: item.thumbnail || "",
+            category: item.category || "",
+            color: item.color || "",
+            size: item.size || "",
+            quantity: Number(item.quantity) || 1,
+            stock: null,
+          })),
+        couponCode: "",
+        isSaved: Boolean(useAuthStore.getState().accessToken),
+      }),
     },
   ),
 );
+
+export const selectCartCount = (state) =>
+  state.cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
 export default useCartStore;
