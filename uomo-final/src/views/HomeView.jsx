@@ -37,6 +37,7 @@ const NEWSLETTER_POPUP_SEEN_KEY = "uomo-newsletter-popup-seen";
 
 const HomeView = ({
   homeProducts = [],
+  topProducts = [],
   limitedEditions = [],
   banners,
   springCollections,
@@ -87,12 +88,12 @@ const HomeView = ({
       <Suspense fallback={<div className="h-48 w-full animate-pulse bg-gray-100" />}>
         <Collection initialCategories={categories} />
       </Suspense>
-      <LazyProducts initialProducts={homeProducts} />
+      <LazyProducts initialProducts={homeProducts} topProducts={topProducts} />
       <Suspense fallback={<div className="h-32 w-full animate-pulse bg-gray-100" />}>
         <Countdown initialData={springCollections} />
       </Suspense>
       <Suspense fallback={<div className="h-40 w-full animate-pulse bg-gray-100" />}>
-        <Feature />
+        <Feature products={homeProducts} />
       </Suspense>
       <Suspense fallback={<div className="h-64 w-full animate-pulse bg-gray-100" />}>
         <LimitedEdition
@@ -101,7 +102,7 @@ const HomeView = ({
         />
       </Suspense>
       <Suspense fallback={<div className="h-52 w-full animate-pulse bg-gray-100" />}>
-        <Uomo />
+        <Uomo products={homeProducts} />
       </Suspense>
       <Suspense fallback={<div className="h-32 w-full animate-pulse bg-gray-100" />}>
         <Support />

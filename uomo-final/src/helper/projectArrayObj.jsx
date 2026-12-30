@@ -288,9 +288,8 @@ const shopList1 = [
 
 const homeTrendyFilters = [
   { label: "ALL", filter: "all" },
-  { label: "NEWARRIVALS", filter: "newArrivals" },
+  { label: "NEW ARRIVALS", filter: "newArrivals" },
   { label: "BEST SELLER", filter: "bestSeller" },
-  { label: "TOP RATING", filter: "topRating" },
 ];
 
 const sortOptions = [

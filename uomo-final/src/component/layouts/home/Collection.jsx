@@ -1,280 +1,127 @@
 "use client";
 
 import Images from "@/component/common/Images";
-import React from "react";
-import Button from "@/component/common/Button";
 import useAllCategories from "@/coustomHook/useAllCategories";
 import useCategory from "@/store/category";
-import { Link } from "react-router-dom";
+import { useMemo } from "react";
+import UnderlineLink from "./UnderlineLink";
 
-const CollectionSkeletonBlock = ({ className = "" }) => {
-  return (
-    <div
-      className={`relative overflow-hidden rounded-sm bg-slate-200 ${className}`}
-      aria-hidden="true"
-    >
-      <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/80 to-transparent animate-[shimmer_1.8s_infinite]" />
+const hasSlot = (item) => item.slot >= 1 && item.slot <= 4;
+
+const Tile = ({ className = "", image, sizes, priority, children }) => (
+  <div
+    className={`group relative h-[230px] overflow-hidden bg-slide sm:h-[285px] ${className}`}
+  >
+    {image && (
+      <>
+        <Images
+          imgSrc={image}
+          priority={priority}
+          sizes={sizes}
+          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+        />
+        {/* Keeps the dark text readable on busy photos */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-white/80 via-white/10 via-45% to-transparent" />
+      </>
+    )}
+    <div className="absolute bottom-5 left-5 right-5 lg:bottom-6 lg:left-7.5">
+      {children}
     </div>
+  </div>
+);
+
+const TileTitle = ({ strong, children }) => (
+  <h3 className="pb-1.5 text-[20px] font-medium leading-tight text-head lg:text-[26px]">
+    <span className="font-bold uppercase">{strong}</span> {children}
+  </h3>
+);
+
+const CategoryTile = ({ item, ...rest }) => {
+  const setCategoryItem = useCategory((state) => state.setCategoryItem);
+
+  return (
+    <Tile image={item.image} {...rest}>
+      <p className="texts_14_regular text-head">HOT LIST</p>
+      <TileTitle strong={item.title}>COLLECTION</TileTitle>
+      <UnderlineLink to="/shop" onClick={() => setCategoryItem(item.title)}>
+        Shop now
+      </UnderlineLink>
+    </Tile>
   );
 };
 
-const CollectionSkeleton = () => {
+// Takes the fourth place until a fourth category exists
+const NewInTile = ({ className }) => {
+  const clearCategories = useCategory((state) => state.clearCategories);
+
   return (
-    <section className="lg:mt-25 mt-3.75">
-      <div className="container px-[15px]">
-        <div className="grid lg:grid-cols-2 grid-cols-1 gap-3.75 lg:gap-7.5">
-          <div className="relative overflow-hidden rounded-sm bg-stone-100 p-4 sm:p-6 lg:p-8">
-            <CollectionSkeletonBlock className="h-[260px] sm:h-[380px] lg:h-[620px] w-full" />
-            <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10 space-y-3">
-              <CollectionSkeletonBlock className="h-3 w-20" />
-              <CollectionSkeletonBlock className="h-8 w-44 sm:w-56 lg:w-64" />
-              <CollectionSkeletonBlock className="h-10 w-32" />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3.75 lg:gap-7.5">
-            <div className="relative overflow-hidden rounded-sm bg-stone-100 p-4 sm:p-6 lg:p-8">
-              <CollectionSkeletonBlock className="h-[210px] sm:h-[250px] lg:h-[300px] w-full" />
-              <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10 space-y-3">
-                <CollectionSkeletonBlock className="h-3 w-20" />
-                <CollectionSkeletonBlock className="h-8 w-40 sm:w-52" />
-                <CollectionSkeletonBlock className="h-10 w-32" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.75 lg:gap-7.5">
-              {Array.from({ length: 2 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="relative overflow-hidden rounded-sm bg-stone-100 p-3 sm:p-6 lg:p-8"
-                >
-                  <CollectionSkeletonBlock className="h-[210px] sm:h-[250px] lg:h-[300px] w-full" />
-                  <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10 space-y-3">
-                    <CollectionSkeletonBlock className="h-3 w-16" />
-                    <CollectionSkeletonBlock className="h-7 w-28 sm:w-36 lg:w-40" />
-                    <CollectionSkeletonBlock className="h-9 w-28" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <Tile className={className}>
+      <TileTitle strong="NEW">ARRIVALS</TileTitle>
+      <p className="max-w-[220px] pb-1.5 texts_14_regular text-head">
+        See the latest pieces added to the store.
+      </p>
+      <UnderlineLink to="/shop" onClick={clearCategories}>
+        Shop now
+      </UnderlineLink>
+    </Tile>
   );
 };
 
 const Collection = ({ initialCategories }) => {
-  const { data: categoryData, isLoading: categoryLoading } =
-    useAllCategories(initialCategories);
-  const setCategoryItem = useCategory((state) => state.setCategoryItem);
+  const { data, isLoading } = useAllCategories(initialCategories);
 
-  const collectionItems = React.useMemo(() => {
-    if (!Array.isArray(categoryData)) {
-      return [];
-    }
+  // Categories with a slot (1-4) come first, in slot order
+  const items = useMemo(
+    () =>
+      (Array.isArray(data) ? data : [])
+        .filter((item) => item?.title && item?.image)
+        .map((item) => ({
+          title: item.title,
+          image: item.image,
+          slot: Number(item.slotPosition),
+        }))
+        .sort(
+          (a, b) => (hasSlot(a) ? a.slot : 5) - (hasSlot(b) ? b.slot : 5),
+        )
+        .slice(0, 4),
+    [data],
+  );
 
-    const apiItems = categoryData
-      .map((item, index) => ({
-        title: item?.title,
-        image: item?.image,
-        slotPosition: Number(item?.slotPosition),
-        originalIndex: index,
-      }))
-      .filter((item) => item.title && item.image);
-
-    return apiItems
-      .sort((left, right) => {
-        const leftHasSlot = left.slotPosition >= 1 && left.slotPosition <= 4;
-        const rightHasSlot = right.slotPosition >= 1 && right.slotPosition <= 4;
-
-        if (leftHasSlot && rightHasSlot) {
-          return left.slotPosition - right.slotPosition;
-        }
-
-        if (leftHasSlot) {
-          return -1;
-        }
-
-        if (rightHasSlot) {
-          return 1;
-        }
-
-        return left.originalIndex - right.originalIndex;
-      })
-      .slice(0, 4);
-  }, [categoryData]);
-
-  const [womenCategory, menCategory, kidsCategory, fourthCategory] =
-    collectionItems;
-
-  const handleCategoryShop = (title) => {
-    setCategoryItem(title || "");
-  };
-
-  if (categoryLoading) {
-    return <CollectionSkeleton />;
-  }
-
-  if (collectionItems.length === 0) {
-    return null;
-  }
-
-  return (
-    <>
-      <section className="lg:mt-25 mt-3.75">
-        <div className="container px-[15px]">
-          <div className="grid lg:grid-cols-2 grid-cols-1 gap-3.75 lg:gap-7.5">
-            {/* ── Women Collection ── */}
-            {womenCategory ? (
-              <div className="relative group overflow-hidden">
-                <Images
-                  className="w-full h-[260px] sm:h-[380px] lg:h-[620px] object-cover object-center"
-                  imgSrc={womenCategory.image}
-                  imgAlt={womenCategory.title || ""}
-                  priority
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-black/5 to-transparent pointer-events-none" />
-                <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10">
-                  <p className="texts_14_regular text-head text-[11px] sm:text-[14px]">
-                    HOT LIST
-                  </p>
-                  <h3 className="text-head font-medium text-[16px] sm:text-[20px] lg:text-[26px] pb-1 leading-tight">
-                    <span className="font-bold">
-                      {womenCategory.title?.toUpperCase()}
-                    </span>{" "}
-                    COLLECTION
-                  </h3>
-                  <Link
-                    to="/shop"
-                    onClick={() => handleCategoryShop(womenCategory.title)}
-                  >
-                    <Button
-                      className={"hover:after:w-12.5"}
-                      btnText={"SHOP NOW"}
-                    />
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-
-            {/* ── Right Column ── */}
-            <div className="flex flex-col gap-3.75 lg:gap-7.5">
-              {/* Men Collection */}
-              {menCategory ? (
-                <div className="relative group overflow-hidden">
-                  <Images
-                    className="w-full h-[210px] sm:h-[250px] lg:h-[300px] object-cover object-center"
-                    imgSrc={menCategory.image}
-                    imgAlt={menCategory.title || ""}
-                    sizes="(min-width: 1024px) 25vw, 50vw"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-black/5 to-transparent pointer-events-none" />
-                  <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10">
-                    <p className="texts_14_regular text-head text-[11px] sm:text-[14px]">
-                      HOT LIST
-                    </p>
-                    <h3 className="text-head font-medium text-[16px] sm:text-[20px] lg:text-[26px] pb-1 leading-tight">
-                      <span className="font-bold">
-                        {menCategory.title?.toUpperCase()}
-                      </span>{" "}
-                      COLLECTION
-                    </h3>
-                    <Link
-                      to="/shop"
-                      onClick={() => handleCategoryShop(menCategory.title)}
-                    >
-                      <Button
-                        className={"hover:after:w-12.5"}
-                        btnText={"SHOP NOW"}
-                      />
-                    </Link>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Kids + Gift Cards — side by side  */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.75 lg:gap-7.5">
-                {/* Kids Collection */}
-                {kidsCategory ? (
-                  <div
-                    className={`relative group overflow-hidden ${
-                      fourthCategory ? "" : "sm:col-span-2"
-                    }`}
-                  >
-                    <Images
-                      className="w-full h-[210px] sm:h-[250px] lg:h-[300px] object-cover object-center"
-                      imgSrc={kidsCategory.image}
-                      imgAlt={kidsCategory.title || ""}
-                      sizes="(min-width: 1024px) 25vw, 50vw"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-black/5 to-transparent pointer-events-none" />
-                    <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10">
-                      <p className="texts_14_regular text-head text-[10px] sm:text-[14px]">
-                        HOT LIST
-                      </p>
-                      <h3 className="text-head font-medium text-[13px] sm:text-[18px] lg:text-[26px] pb-1 leading-tight">
-                        <span className="font-bold">
-                          {kidsCategory.title?.toUpperCase()}
-                        </span>{" "}
-                        <span>COLLECTION</span>
-                      </h3>
-                      <Link
-                        to="/shop"
-                        onClick={() => handleCategoryShop(kidsCategory.title)}
-                      >
-                        <Button
-                          className={"hover:after:w-12.5"}
-                          btnText={"SHOP NOW"}
-                        />
-                      </Link>
-                    </div>
-                  </div>
-                ) : null}
-
-                {/* E-Gift Cards */}
-                {fourthCategory ? (
-                  <div
-                    className={`relative group overflow-hidden ${
-                      kidsCategory ? "" : "sm:col-span-2"
-                    }`}
-                  >
-                    <Images
-                      className="w-full h-[210px] sm:h-[250px] lg:h-[300px] object-cover object-center"
-                      imgSrc={fourthCategory.image}
-                      imgAlt={fourthCategory.title || ""}
-                      sizes="(min-width: 1024px) 25vw, 50vw"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-black/5 to-transparent pointer-events-none" />
-                    <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 lg:bottom-10 lg:left-10">
-                      <p className="texts_14_regular text-head text-[10px] sm:text-[14px]">
-                        HOT LIST
-                      </p>
-                      <h3 className="text-head font-medium text-[13px] sm:text-[18px] lg:text-[26px] pb-1 leading-tight">
-                        <span className="font-bold">
-                          {fourthCategory.title?.toUpperCase()}
-                        </span>{" "}
-                        <span>COLLECTION</span>
-                      </h3>
-                      <Link
-                        to="/shop"
-                        onClick={() => handleCategoryShop(fourthCategory.title)}
-                      >
-                        <Button
-                          className={"hover:after:w-12.5"}
-                          btnText={"SHOP NOW"}
-                        />
-                      </Link>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </div>
+  if (isLoading) {
+    return (
+      <section className="mt-10 lg:mt-25">
+        <div className="mx-auto max-w-[1410px] px-[15px]">
+          <div className="h-[600px] animate-pulse bg-gray-100" />
         </div>
       </section>
-    </>
+    );
+  }
+
+  if (!items.length) return null;
+
+  const [first, second, third, fourth] = items;
+  const half = "(min-width: 1024px) 50vw, 100vw";
+  const quarter = "(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw";
+
+  return (
+    <section className="mt-10 lg:mt-25">
+      <div className="mx-auto grid max-w-[1410px] grid-cols-1 gap-3.75 px-[15px] sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-[285px_285px] lg:gap-7.5">
+        <CategoryTile
+          item={first}
+          sizes={half}
+          className="h-[380px] sm:col-span-2 sm:h-[500px] lg:row-span-2 lg:h-full"
+        />
+        {second && (
+          <CategoryTile item={second} sizes={half} className="sm:col-span-2" />
+        )}
+        {third && <CategoryTile item={third} sizes={quarter} />}
+        {fourth ? (
+          <CategoryTile item={fourth} sizes={quarter} />
+        ) : (
+          <NewInTile className={third ? "" : "sm:col-span-2"} />
+        )}
+      </div>
+    </section>
   );
 };
 
