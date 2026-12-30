@@ -731,3 +731,52 @@ input:focus-visible {
 .rich_text :is(div, p, span, h1, h2, h3, h4, h5, h6) {
   background-color: transparent !important;
 }
+
+
+/* Slider dots: the active one gets a ring */
+.uomo_dots {
+  --swiper-pagination-bullet-size: 6px;
+  --swiper-pagination-bullet-horizontal-gap: 0px;
+  --swiper-pagination-color: #222222;
+  --swiper-pagination-bullet-inactive-color: #222222;
+  --swiper-pagination-bullet-inactive-opacity: 0.35;
+}
+
+.uomo_dots .swiper-pagination-bullet {
+  position: relative;
+  margin: 0 16px !important;
+}
+
+.uomo_dots .swiper-pagination-bullet::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border: 2px solid #222222;
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.3s ease;
+}
+
+.uomo_dots .swiper-pagination-bullet-active::after {
+  transform: scale(1);
+}
+
+.swiper.uomo_dots_hero > .swiper-pagination {
+  bottom: 7%;
+  left: max(0px, calc((100% - 1410px) / 2));
+  text-align: left;
+}
+
+.uomo_dots_below {
+  padding-bottom: 48px;
+}
+
+.uomo_dots_below:has(.swiper-pagination-lock) {
+  padding-bottom: 0;
+}
+
+@media (max-width: 1023px) {
+  .swiper.uomo_dots_hero > .swiper-pagination {
+    display: none;
+  }
+}

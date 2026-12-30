@@ -1,13 +1,12 @@
 "use client";
 
-import Button from "@/component/common/Button";
 import Container from "@/component/common/Container";
 import countdownBg from "@/assets/images/countdownBg.png";
 import Images from "@/component/common/Images";
 import React, { useMemo } from "react";
-import { Link } from "react-router-dom";
 import ReactCountdown, { zeroPad } from "react-countdown";
 import useAllSpringCollections from "@/coustomHook/useAllSpringCollections";
+import UnderlineLink from "./UnderlineLink";
 
 const CountdownSkeletonBlock = ({ className = "" }) => {
   return (
@@ -23,7 +22,7 @@ const CountdownSkeletonBlock = ({ className = "" }) => {
 const CountdownSkeleton = () => {
   return (
     <section className="lg:mt-25 mt-13">
-      <div className="lg:pt-52.25 pt-18.5 pb-9 lg:mx-15 bg-[linear-gradient(135deg,#f3efe8_0%,#e8ddd0_50%,#f6f2eb_100%)]">
+      <div className="flex items-end min-h-[380px] pt-18.5 pb-9 lg:min-h-[600px] lg:mx-15 bg-[linear-gradient(135deg,#f3efe8_0%,#e8ddd0_50%,#f6f2eb_100%)]">
         <Container>
           <div className="lg:mb-30 mb-6.25">
             <div className="flex items-center gap-3.25">
@@ -95,14 +94,14 @@ const Countdown = ({ initialData }) => {
   return (
     <>
       <section className="lg:mt-25 mt-13">
-        <div className="relative overflow-hidden lg:pt-52.25 pt-18.5 pb-9 lg:mx-15">
+        <div className="relative overflow-hidden flex items-end min-h-[380px] pt-18.5 pb-9 lg:min-h-[600px] lg:mx-15">
           <Images
             imgSrc={countdownData.bgImage}
             imgAlt=""
             sizes="100vw"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
-          <Container className="relative">
+          <Container className="relative w-full">
             <div className="lg:mb-30 mb-6.25">
               <div className="flex items-center gap-3.25">
                 <div className="w-10 h-0.5 bg-second-red"></div>
@@ -110,18 +109,15 @@ const Countdown = ({ initialData }) => {
                   {countdownData.label}
                 </p>
               </div>
-              <h2 className="head_70_regular font-medium text-[30px] text-head pt-2.25 pb-2.75 w-44 lg:w-full ">
-                <span className="head_70_bold font-bold text-[30px] text-head">
+              <h2 className="text-[clamp(30px,4.4vw,70px)] leading-[1.15] font-medium uppercase text-head pt-2.25 pb-4">
+                <span className="font-bold">
                   {countdownData.title}
                 </span>{" "}
                 {countdownData.subtitle}
               </h2>
-              <Link to={countdownData.buttonLink}>
-                <Button
-                  className={"hover:after:w-12.5"}
-                  btnText={countdownData.buttonText}
-                />
-              </Link>
+              <UnderlineLink to={countdownData.buttonLink}>
+                {countdownData.buttonText}
+              </UnderlineLink>
             </div>
 
             {/* Countdown Part Start */}

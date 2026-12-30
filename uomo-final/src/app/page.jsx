@@ -4,6 +4,7 @@ import {
   fetchHomeProducts,
   fetchLimitedEditions,
   fetchSpringCollections,
+  fetchTopProducts,
 } from "@/api/serverFetch";
 import HomeView from "@/views/HomeView";
 
@@ -16,10 +17,12 @@ const Page = async () => {
       fetchSpringCollections(),
       fetchCategories(),
     ]);
+  const topProducts = await fetchTopProducts(homeProducts);
 
   return (
     <HomeView
       homeProducts={homeProducts}
+      topProducts={topProducts}
       limitedEditions={limitedEditions}
       categories={Array.isArray(categories) ? categories : undefined}
       banners={Array.isArray(banners) ? banners : undefined}

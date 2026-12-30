@@ -79,6 +79,21 @@ export const fetchHomeProducts = async () => {
 };
 
 /**
+ * Fetch the best sellers — cached for 5 minutes.
+ * The endpoint omits slug and variants, so pass the products already fetched
+ * and matches are taken from there.
+ */
+export const fetchTopProducts = async (products = []) => {
+  const data = await safeFetch(`${API}/products/top-selling?limit=12`, {
+    next: { revalidate: 300 },
+  });
+  const byId = new Map(products.map((item) => [item.id, item]));
+  return (Array.isArray(data?.items) ? data.items : [])
+    .map((item) => byId.get(item._id))
+    .filter(Boolean);
+};
+
+/**
  * Fetch all products — cached for 60 seconds.
  * @param {string} search - optional search term
  */
