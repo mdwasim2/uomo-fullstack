@@ -74,6 +74,7 @@ const userSchema = new mongoose.Schema(
     },
     // Permissions for role "staff"
     staffRole: { type: mongoose.Schema.Types.ObjectId, ref: "Role" },
+    lastLoginAt: { type: Date },
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
     // Staff only
     adminNote: { type: String, trim: true, default: "" },
@@ -100,11 +101,10 @@ const userSchema = new mongoose.Schema(
 );
 
 // Ensure either email or phone is provided
-userSchema.pre("validate", function (next) {
+userSchema.pre("validate", function () {
   if (!this.email && !this.phone) {
     this.invalidate("email", "Either email or phone must be provided");
   }
-  next();
 });
 
 userSchema.index({ role: 1, createdAt: -1 });

@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { Dialog, useConfirm } from "../../components/Dialog";
 import {
   Button,
+  ButtonLink,
   Card,
   Checkbox,
   Input,
@@ -16,7 +17,7 @@ import {
 } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { plural } from "../../lib/format";
+import { ago, plural } from "../../lib/format";
 import { useAction, useList } from "../../lib/hooks";
 
 type Role = {
@@ -26,6 +27,7 @@ type Role = {
   permissions: string[];
   memberCount: number;
 };
+type Template = Pick<Role, "name" | "permissions"> & { description: string };
 type Group = {
   key: string;
   label: string;
@@ -35,6 +37,8 @@ type Member = {
   _id: string;
   name: string;
   email: string;
+  phone?: string;
+  lastLoginAt?: string;
   role: "admin" | "staff";
   staffRole?: { _id: string; name: string };
   isActive?: boolean;
@@ -46,10 +50,15 @@ export default function Staff() {
   const roles = useQuery({
     queryKey: ["/staff/roles"],
     queryFn: () =>
-      api.get<{ items: Role[]; permissionGroups: Group[] }>("/staff/roles"),
+      api.get<{
+        items: Role[];
+        permissionGroups: Group[];
+        templates: Template[];
+      }>("/staff/roles"),
   });
   const [member, setMember] = useState<Member | "new" | null>(null);
   const [role, setRole] = useState<Role | "new" | null>(null);
+  const { user } = useAuth();
   const error = staff.error || roles.error;
   if (error) return <LoadError message={errorMessage(error)} />;
   if (!staff.data || !roles.data) return <PageSkeleton />;
@@ -80,25 +89,32 @@ export default function Staff() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.name}</p>
                   <p className="truncate text-sm text-muted">{item.email}</p>
+                  <p className="text-sm text-muted">
+                    {item.lastLoginAt
+                      ? `Last signed in ${ago(item.lastLoginAt).toLowerCase()}`
+                      : "Has not signed in yet"}
+                  </p>
                 </div>
                 {item.isActive === false && (
                   <Status value="blocked">Turned off</Status>
                 )}
                 <span className="text-ink-2">
                   {item.role === "admin"
-                    ? "Administrator"
+                    ? "Super admin"
                     : item.staffRole?.name || "No role"}
                 </span>
-                <Button small onClick={() => setMember(item)}>
-                  Edit
-                </Button>
+                {(item.role !== "admin" || user?.role === "admin") && (
+                  <Button small onClick={() => setMember(item)}>
+                    Edit
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         </Card>
         <Card
           title="Roles"
-          description="Administrators can do everything"
+          description="Super admins can do everything, whatever their role here"
           flush
           actions={
             <Button small icon={Plus} onClick={() => setRole("new")}>
@@ -138,6 +154,7 @@ export default function Staff() {
         <RoleDrawer
           role={role === "new" ? null : role}
           groups={roles.data.permissionGroups}
+          templates={roles.data.templates}
           onClose={() => setRole(null)}
         />
       )}
@@ -154,12 +171,13 @@ function MemberDrawer({
   roles: Role[];
   onClose: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const confirm = useConfirm();
   const isSelf = member?._id === user?.id;
   const [form, setForm] = useState({
     name: member?.name || "",
     email: member?.email || "",
+    phone: member?.phone || "",
     password: "",
     access:
       member?.role === "admin"
@@ -177,12 +195,15 @@ function MemberDrawer({
       return member
         ? api.put(`/staff/${member._id}`, {
             name: form.name,
+            email: form.email,
+            phone: form.phone,
             ...password,
             ...(!isSelf && { ...access, isActive: form.isActive }),
           })
         : api.post("/staff", {
             name: form.name,
             email: form.email,
+            ...(form.phone && { phone: form.phone }),
             ...password,
             ...access,
           });
@@ -193,6 +214,13 @@ function MemberDrawer({
     refresh: REFRESH,
     done: "Access removed",
     onDone: onClose,
+  });
+  const sendReset = useAction(
+    () => api.post<{ message: string }>(`/staff/${member!._id}/password-reset`),
+    { done: ({ message }) => message },
+  );
+  const signOut = useAction(() => api.post(`/staff/${member!._id}/sign-out`), {
+    done: "Signed out everywhere",
   });
   return (
     <Dialog
@@ -240,9 +268,15 @@ function MemberDrawer({
           label="Email"
           type="email"
           required
-          disabled={Boolean(member)}
           value={form.email}
           onChange={(event) => setForm({ ...form, email: event.target.value })}
+        />
+        <Input
+          label="Phone"
+          type="tel"
+          required={false}
+          value={form.phone}
+          onChange={(event) => setForm({ ...form, phone: event.target.value })}
         />
         <Input
           label={member ? "New password" : "Password"}
@@ -264,15 +298,15 @@ function MemberDrawer({
           label="Role"
           disabled={isSelf}
           hint={
-            isSelf
-              ? "Another administrator has to change your own access"
-              : undefined
+            isSelf ? "Someone else has to change your own access" : undefined
           }
           value={form.access}
           onChange={(event) => setForm({ ...form, access: event.target.value })}
           options={[
             ...roles.map((role) => ({ value: role._id, label: role.name })),
-            { value: "admin", label: "Administrator, full access" },
+            ...(user?.role === "admin"
+              ? [{ value: "admin", label: "Super admin, full access" }]
+              : []),
           ]}
         />
         {member && !isSelf && (
@@ -282,6 +316,36 @@ function MemberDrawer({
             onChange={(isActive) => setForm({ ...form, isActive })}
           />
         )}
+        {member && !isSelf && (
+          <div>
+            <p className="mb-2 text-sm font-medium">Security</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                small
+                busy={sendReset.isPending}
+                onClick={() => sendReset.mutate()}
+              >
+                Email a reset link
+              </Button>
+              <Button
+                small
+                busy={signOut.isPending}
+                onClick={() => signOut.mutate()}
+              >
+                Sign out everywhere
+              </Button>
+              {can("activity.view") && (
+                <ButtonLink small to={`/activity?user=${member._id}`}>
+                  See activity
+                </ButtonLink>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              With the link they choose a password nobody else knows. Signing
+              out takes up to 15 minutes to reach every device.
+            </p>
+          </div>
+        )}
       </div>
     </Dialog>
   );
@@ -290,12 +354,15 @@ function MemberDrawer({
 function RoleDrawer({
   role,
   groups,
+  templates,
   onClose,
 }: {
   role: Role | null;
   groups: Group[];
+  templates: Template[];
   onClose: () => void;
 }) {
+  const { can } = useAuth();
   const confirm = useConfirm();
   const [form, setForm] = useState({
     name: role?.name || "",
@@ -349,6 +416,27 @@ function RoleDrawer({
       }
     >
       <div className="space-y-4">
+        {!role && (
+          <Select
+            label="Start from"
+            defaultValue=""
+            onChange={(event) => {
+              const template = templates.find(
+                (item) => item.name === event.target.value,
+              );
+              if (template) {
+                setForm({
+                  ...template,
+                  permissions: template.permissions.filter(can),
+                });
+              }
+            }}
+            options={[
+              { value: "", label: "An empty role" },
+              ...templates.map(({ name }) => ({ value: name, label: name })),
+            ]}
+          />
+        )}
         <Input
           label="Name"
           required
@@ -372,6 +460,8 @@ function RoleDrawer({
                 key={permission.key}
                 className="flex w-full py-0.5"
                 label={permission.label}
+                // The API refuses to give access you do not have
+                disabled={!can(permission.key)}
                 checked={form.permissions.includes(permission.key)}
                 onChange={(event) =>
                   setForm({

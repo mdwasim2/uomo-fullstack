@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { fetchProducts } from "@/api/serverFetch";
+import { fetchBuiltInPage, fetchProducts } from "@/api/serverFetch";
+import PageHeader from "@/component/common/PageHeader";
+import PageSections from "@/component/common/PageSections";
 import Container from "@/component/common/Container";
 import EmptyState from "@/component/common/EmptyState";
 import Images from "@/component/common/Images";
 import UnderlineLink from "@/component/layouts/home/UnderlineLink";
 import { formatBDT } from "@/lib/money";
 import { productPath } from "@/lib/product";
-import { pageMetadata } from "@/lib/seo";
+import { builtInMetadata } from "@/lib/pageMetadata";
 
-export const metadata = pageMetadata({
-  title: "Lookbook",
-  description: "The latest pieces, photographed large.",
-  path: "/lookbook",
-});
+export const generateMetadata = builtInMetadata("lookbook");
 
 const Look = ({ product, priority, className }) => (
   <Link
@@ -53,9 +51,11 @@ const PLACES = [
 ];
 
 const Page = async () => {
-  const looks = (await fetchProducts({ limit: 24 }))
-    .filter((product) => product.thumbnail)
-    .slice(0, 9);
+  const [products, page] = await Promise.all([
+    fetchProducts({ limit: 24 }),
+    fetchBuiltInPage("lookbook"),
+  ]);
+  const looks = products.filter((product) => product.thumbnail).slice(0, 9);
   // Rows of three: one tall picture beside two wide ones, sides alternating
   const rows = [];
   for (let start = 0; start < looks.length; start += 3) {
@@ -63,34 +63,41 @@ const Page = async () => {
   }
 
   return (
-    <Container className="pb-16 pt-10 lg:pb-24 lg:pt-16">
-      <h1 className="head_35_bold pb-8 text-head lg:pb-12">Lookbook</h1>
-      {looks.length === 0 && (
-        <EmptyState title="Nothing to show yet" to="/shop" action="Shop all" />
-      )}
-      <div className="space-y-4 lg:space-y-7.5">
-        {rows.map((row, rowIndex) => (
-          <div
-            key={row[0].id}
-            className="grid gap-4 lg:grid-cols-2 lg:grid-rows-[380px_380px] lg:gap-7.5"
-          >
-            {row.map((product, index) => (
-              <Look
-                key={product.id}
-                product={product}
-                priority={rowIndex === 0 && index === 0}
-                className={PLACES[rowIndex % 2][index]}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      {looks.length > 0 && (
-        <p className="pt-12 text-center">
-          <UnderlineLink to="/collection">View collections</UnderlineLink>
-        </p>
-      )}
-    </Container>
+    <>
+      <Container className="pb-16 pt-10 lg:pb-24 lg:pt-16">
+        <PageHeader page={page} slug="lookbook" />
+        {looks.length === 0 && (
+          <EmptyState
+            title="Nothing to show yet"
+            to="/shop"
+            action="Shop all"
+          />
+        )}
+        <div className="space-y-4 lg:space-y-7.5">
+          {rows.map((row, rowIndex) => (
+            <div
+              key={row[0].id}
+              className="grid gap-4 lg:grid-cols-2 lg:grid-rows-[380px_380px] lg:gap-7.5"
+            >
+              {row.map((product, index) => (
+                <Look
+                  key={product.id}
+                  product={product}
+                  priority={rowIndex === 0 && index === 0}
+                  className={PLACES[rowIndex % 2][index]}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        {looks.length > 0 && (
+          <p className="pt-12 text-center">
+            <UnderlineLink to="/collection">View collections</UnderlineLink>
+          </p>
+        )}
+      </Container>
+      <PageSections page={page} />
+    </>
   );
 };
 

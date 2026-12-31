@@ -41,4 +41,8 @@ const updateSettings = async (changes, userId) => {
   return data;
 };
 
-module.exports = { getSettings, updateSettings };
+const clearCache = () => {
+  cache = null;
+};
+
+module.exports = { getSettings, updateSettings, clearCache };

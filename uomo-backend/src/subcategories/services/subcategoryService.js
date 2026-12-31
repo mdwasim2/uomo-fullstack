@@ -44,7 +44,7 @@ const updateSubcategory = async (id, payload) => {
   }
 
   const updated = await Subcategory.findByIdAndUpdate(id, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).lean();
   // Products store the title, so a rename has to follow through

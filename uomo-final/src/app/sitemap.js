@@ -4,7 +4,7 @@ import {
   fetchPages,
   fetchProducts,
 } from "@/api/serverFetch";
-import { productPath, shopPath } from "@/lib/product";
+import { categoryPath, productPath } from "@/lib/product";
 import { SITE_URL } from "@/lib/seo";
 
 const FIXED = [
@@ -36,9 +36,7 @@ const sitemap = async () => {
 
   return [
     ...FIXED.map((path) => entry(path)),
-    ...categories.map((item) =>
-      entry(shopPath({ category: item.title }), item.updatedAt),
-    ),
+    ...categories.map((item) => entry(categoryPath(item), item.updatedAt)),
     ...products.map((item) => entry(productPath(item), item.updatedAt)),
     ...journals.map((item) => entry(`/journal/${item.slug}`, item.updatedAt)),
     ...pages

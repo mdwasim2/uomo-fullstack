@@ -57,7 +57,7 @@ const setSubscriberActive = async (id, isActive) => {
   const item = await NewsletterSubscriber.findByIdAndUpdate(
     id,
     { isActive },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (!item) throw httpError(404, "Subscriber not found");
   return item;

@@ -161,7 +161,7 @@ const updateCollectionSection = async (id, payload) => {
   const data = await buildPayload(payload, { isUpdate: true });
 
   return CollectionSection.findByIdAndUpdate(id, data, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   })
     .populate({

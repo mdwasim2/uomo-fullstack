@@ -19,6 +19,9 @@ const FONTS = [
   "Noto Sans Bengali",
 ];
 
+const id = (pattern, message) =>
+  z.string().trim().regex(pattern, message).default("");
+
 const menuLink = z.object({
   label: z.string().trim().min(1, "Every menu link needs a label").max(60),
   url: link,
@@ -64,6 +67,9 @@ const settingsSchema = z.object({
     phone: text(40),
     address: text(300),
     hours: text(200),
+    // For the footer and search engines, when they differ from the name
+    legalName: text(120),
+    registration: text(120),
   }),
   announcement: group({
     enabled: flag(false),
@@ -171,6 +177,8 @@ const settingsSchema = z.object({
     youtube: link,
     tiktok: link,
     pinterest: link,
+    linkedin: link,
+    whatsapp: link,
   }),
   seo: group({
     title: text(70).default("Uomo | Fashion, Accessories and Lifestyle"),
@@ -180,6 +188,25 @@ const settingsSchema = z.object({
     shareImage: imageUrl,
     allowIndexing: flag(true),
     googleVerification: text(120),
+    bingVerification: text(120),
+    xHandle: z
+      .string()
+      .trim()
+      .regex(/^(@?\w{1,15})?$/, "Enter the name only, like @yourstore")
+      .default(""),
+  }),
+  // These ids go into script addresses, so only their exact shape is allowed
+  tracking: group({
+    googleAnalyticsId: id(
+      /^(G-[A-Z0-9]{4,20})?$/,
+      "It looks like G-XXXXXXXXXX",
+    ),
+    googleTagManagerId: id(
+      /^(GTM-[A-Z0-9]{4,12})?$/,
+      "It looks like GTM-XXXXXXX",
+    ),
+    metaPixelId: id(/^(\d{8,20})?$/, "It is a number of about 16 digits"),
+    askConsent: flag(true),
   }),
   checkout: group({
     guestCheckout: flag(true),

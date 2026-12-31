@@ -11,10 +11,14 @@ const {
   protect,
   optionalProtect,
   can,
+  guardPublish,
 } = require("../../middlewares/authMiddleware");
 const { imageUpload } = require("../../middlewares/upload");
 
+const Model = require("../../models/journalModel");
+
 const router = express.Router();
+const guard = guardPublish(Model);
 
 router.get("/", optionalProtect, getAllJournals);
 router.get("/slug/:slug", optionalProtect, getJournalBySlug);
@@ -24,6 +28,7 @@ router.post(
   protect,
   can("content.manage"),
   imageUpload.single("coverImage"),
+  guard,
   createJournal,
 );
 router.put(
@@ -31,8 +36,9 @@ router.put(
   protect,
   can("content.manage"),
   imageUpload.single("coverImage"),
+  guard,
   updateJournal,
 );
-router.delete("/:id", protect, can("content.manage"), deleteJournal);
+router.delete("/:id", protect, can("content.manage"), guard, deleteJournal);
 
 module.exports = router;

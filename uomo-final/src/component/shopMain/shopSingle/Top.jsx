@@ -12,8 +12,19 @@ import WishlistButton from "@/component/common/WishlistButton";
 import Stars from "@/component/reviews/Stars";
 import useVariantSelection from "@/coustomHook/useVariantSelection";
 import { formatBDT } from "@/lib/money";
-import { salePercent, shopPath, stockOf, toCartItem } from "@/lib/product";
-import { usePublishedPages, useSettings } from "@/lib/settingsContext";
+import {
+  categoryPath,
+  findCategory,
+  salePercent,
+  shopPath,
+  stockOf,
+  toCartItem,
+} from "@/lib/product";
+import {
+  useCategoryTree,
+  usePublishedPages,
+  useSettings,
+} from "@/lib/settingsContext";
 import useCartStore from "@/store/cartSlice";
 import { toast } from "@/store/toast";
 import useUiStore from "@/store/ui";
@@ -81,6 +92,7 @@ const DeliveryNote = () => {
 const Top = ({ product, layout }) => {
   const selection = useVariantSelection(product);
   const { variant } = selection;
+  const category = findCategory(useCategoryTree(), product.category);
   const [wanted, setWanted] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
   const addToCart = useCartStore((state) => state.addToCart);
@@ -113,7 +125,14 @@ const Top = ({ product, layout }) => {
             items={[
               ["Shop", "/shop"],
               ...(product.category
-                ? [[product.category, shopPath({ category: product.category })]]
+                ? [
+                    [
+                      product.category,
+                      category
+                        ? categoryPath(category)
+                        : shopPath({ category: product.category }),
+                    ],
+                  ]
                 : []),
               [product.title],
             ]}

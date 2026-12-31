@@ -105,7 +105,12 @@ const saveReview = async (productId, user, { rating, comment }) => {
       comment: text,
       isVerifiedPurchase: Boolean(purchased),
     },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    {
+      returnDocument: "after",
+      upsert: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    },
   ).lean();
 
   await refreshRating(productId);
@@ -156,7 +161,9 @@ const moderateReview = async (id, { isHidden, isFeatured, reply }) => {
     set.reply = reply;
     set.repliedAt = reply ? new Date() : null;
   }
-  const review = await Review.findByIdAndUpdate(id, set, { new: true })
+  const review = await Review.findByIdAndUpdate(id, set, {
+    returnDocument: "after",
+  })
     .populate("product", "name slug images")
     .lean();
   if (!review) throw httpError(404, "Review not found");

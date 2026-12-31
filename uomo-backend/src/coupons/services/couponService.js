@@ -120,7 +120,7 @@ const listCoupons = async ({ search }, { page, limit, skip, sort }) => {
 const saveCoupon = async (id, payload) => {
   const coupon = id
     ? await Coupon.findByIdAndUpdate(id, payload, {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }).lean()
     : await Coupon.create(payload);

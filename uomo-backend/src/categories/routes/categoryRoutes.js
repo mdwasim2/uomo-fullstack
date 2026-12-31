@@ -2,6 +2,7 @@ const express = require("express");
 const {
   getAllCategories,
   getCategory,
+  getCategoryBySlug,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -20,36 +21,37 @@ const router = express.Router();
 
 // Public routes
 router.get("/", getAllCategories);
+router.get("/slug/:slug", getCategoryBySlug);
 router.get("/:id", getCategory);
 
 // Admin routes
 router.post(
   "/",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   imageUpload.single("image"),
   createCategory,
 );
 router.put(
   "/order",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   validate(z.object({ ids: z.array(objectId).max(500) })),
   reorderCategories,
 );
 router.put(
   "/:id",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   imageUpload.single("image"),
   updateCategory,
 );
-router.delete("/:id", protect, can("products.manage"), deleteCategory);
-router.put("/:id/approve", protect, can("products.manage"), approveCategory);
+router.delete("/:id", protect, can("categories.manage"), deleteCategory);
+router.put("/:id/approve", protect, can("categories.manage"), approveCategory);
 router.get(
   "/admin/pending",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   getPendingCategories,
 );
 

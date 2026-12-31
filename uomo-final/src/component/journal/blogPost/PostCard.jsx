@@ -3,7 +3,7 @@ import Images from "@/component/common/Images";
 import { formatDate } from "@/lib/date";
 import { toDescription } from "@/lib/seo";
 
-const PostCard = ({ post, priority }) => (
+const PostCard = ({ post, priority, headingLevel: Heading = "h3" }) => (
   <article>
     <Link
       to={`/journal/${post.slug}`}
@@ -23,11 +23,11 @@ const PostCard = ({ post, priority }) => (
         .filter(Boolean)
         .join(" · ")}
     </p>
-    <h3 className="head_26_medium leading-tight text-head">
+    <Heading className="head_26_medium leading-tight text-head">
       <Link to={`/journal/${post.slug}`} className="hover:text-red">
         {post.title}
       </Link>
-    </h3>
+    </Heading>
     <p className="line-clamp-3 pt-2 texts_14_regular text-second">
       {post.excerpt || toDescription(post.content, 220)}
     </p>

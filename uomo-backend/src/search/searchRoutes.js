@@ -28,8 +28,8 @@ router.get(
       can("orders.view") &&
         orderService.listOrders(orderService.buildFilter({ search }), PAGE),
       can("customers.view") && customerService.listCustomers({ search }, PAGE),
-      can("content.manage") &&
-        Page.find({ title: contains(search) })
+      can("pages.manage") &&
+        Page.find({ title: contains(search), kind: { $ne: "builtin" } })
           .select("title slug")
           .limit(5)
           .lean(),

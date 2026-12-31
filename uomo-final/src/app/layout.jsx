@@ -28,15 +28,21 @@ export const generateMetadata = async () => {
     description: seo.description,
     icons: { icon, shortcut: icon, apple: icon },
     robots: { index: seo.allowIndexing, follow: seo.allowIndexing },
-    ...(seo.googleVerification && {
-      verification: { google: seo.googleVerification },
-    }),
+    verification: {
+      ...(seo.googleVerification && { google: seo.googleVerification }),
+      ...(seo.bingVerification && {
+        other: { "msvalidate.01": seo.bingVerification },
+      }),
+    },
     openGraph: {
       siteName: store.name,
       type: "website",
       ...(seo.shareImage && { images: [seo.shareImage] }),
     },
-    twitter: { card: "summary_large_image" },
+    twitter: {
+      card: "summary_large_image",
+      ...(seo.xHandle && { site: `@${seo.xHandle.replace("@", "")}` }),
+    },
   };
 };
 
@@ -86,6 +92,7 @@ const RootLayout = async ({ children }) => {
               "@context": "https://schema.org",
               "@type": "Organization",
               name: store.name,
+              ...(store.legalName && { legalName: store.legalName }),
               url: SITE_URL,
               ...(store.logoUrl && { logo: store.logoUrl }),
               ...(store.email && { email: store.email }),

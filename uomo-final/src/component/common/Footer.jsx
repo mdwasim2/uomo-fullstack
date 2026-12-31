@@ -3,6 +3,7 @@
 import { FiArrowUp } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import { usePublishedPages, useSettings } from "@/lib/settingsContext";
+import useConsentStore, { hasTracking } from "@/store/consent";
 import Container from "./Container";
 import Logo from "./Logo";
 import NewsletterForm from "./NewsletterForm";
@@ -12,7 +13,9 @@ const headingClass = "pb-4 texts_18_medium text-head lg:pb-6";
 const linkClass = "block py-2 texts_14_regular text-head hover:text-red";
 
 const Footer = () => {
-  const { store, footer, checkout } = useSettings();
+  const settings = useSettings();
+  const { store, footer, checkout } = settings;
+  const askAgain = useConsentStore((state) => state.askAgain);
   const payments = checkout.payments.filter(({ enabled }) => enabled);
   const linked = new Set(
     footer.columns.flatMap(({ links }) => links.map(({ url }) => url)),
@@ -104,6 +107,13 @@ const Footer = () => {
                 © {new Date().getFullYear()} {store.name}
               </span>
             )}
+            {(store.legalName || store.registration) && (
+              <span className="block">
+                {[store.legalName, store.registration]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
           </p>
           <ul className="flex flex-wrap gap-x-6 gap-y-1">
             {pages.map(({ slug, title }) => (
@@ -113,6 +123,21 @@ const Footer = () => {
                 </Link>
               </li>
             ))}
+            {hasTracking(settings) && settings.tracking.askConsent && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    askAgain();
+                    // Scripts already running stop only with a fresh page
+                    window.location.reload();
+                  }}
+                  className="block py-1 hover:text-head"
+                >
+                  Cookie choices
+                </button>
+              </li>
+            )}
           </ul>
           <button
             type="button"

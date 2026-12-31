@@ -254,7 +254,10 @@ function ListField({
           {(row, handle, index) => {
             const isOpen = open === row.key;
             const title = String(
-              row.item.title || row.item.label || `${itemLabel} ${index + 1}`,
+              row.item.title ||
+                row.item.label ||
+                row.item.name ||
+                `${itemLabel} ${index + 1}`,
             );
             return (
               <div className="border-b border-line">

@@ -5,6 +5,7 @@ import { useConfirm } from "../../components/Dialog";
 import { ImageField } from "../../components/MediaPicker";
 import { RichText } from "../../components/RichText";
 import { SaveBar } from "../../components/SaveBar";
+import { SeoFields } from "../../components/SeoFields";
 import {
   Button,
   ButtonLink,
@@ -13,6 +14,7 @@ import {
   LoadError,
   PageHeader,
   PageSkeleton,
+  PublishNote,
   Switch,
   Textarea,
 } from "../../components/ui";
@@ -31,7 +33,11 @@ export default function JournalEditor() {
   return <Editor key={id} post={query.data} />;
 }
 
-const toForm = (post: Journal | undefined, author: string) => ({
+const toForm = (
+  post: Journal | undefined,
+  author: string,
+  canPublish = false,
+) => ({
   title: post?.title || "",
   slug: post?.slug || "",
   excerpt: post?.excerpt || "",
@@ -39,15 +45,20 @@ const toForm = (post: Journal | undefined, author: string) => ({
   coverImage: post?.coverImage || "",
   category: post?.category || "General",
   author: post?.author || author,
-  isActive: post?.isActive ?? true,
+  isActive: post?.isActive ?? canPublish,
   publishedAt: post?.publishedAt || new Date().toISOString(),
+  seo: {
+    title: post?.seo?.title || "",
+    description: post?.seo?.description || "",
+  },
 });
 
 function Editor({ post }: { post?: Journal }) {
-  const { user } = useAuth();
+  const { user, canPublish } = useAuth();
+  const isLocked = !canPublish && Boolean(post?.isActive);
   const navigate = useNavigate();
   const confirm = useConfirm();
-  const [source] = useState(() => toForm(post, user?.name || ""));
+  const [source] = useState(() => toForm(post, user?.name || "", canPublish));
   const { draft, setDraft, isDirty, accept, reset } = useDraft(source);
   const form = draft!;
   const guard = useLeaveGuard(isDirty);
@@ -105,7 +116,7 @@ function Editor({ post }: { post?: Journal }) {
             )}
             <Button
               variant="primary"
-              disabled={!isDirty}
+              disabled={!isDirty || isLocked}
               busy={save.isPending}
               onClick={() => save.mutate()}
             >
@@ -114,6 +125,7 @@ function Editor({ post }: { post?: Journal }) {
           </>
         }
       />
+      <PublishNote show={!canPublish} isLive={isLocked} />
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2">
           <div className="space-y-4">
@@ -137,14 +149,21 @@ function Editor({ post }: { post?: Journal }) {
         <div className="space-y-5">
           <Card>
             <div className="space-y-4">
-              <Switch
-                label="Published"
-                hint="Turn off to keep it as a draft"
-                checked={form.isActive}
-                onChange={(isActive) => set({ isActive })}
-              />
+              {canPublish && (
+                <Switch
+                  label="Published"
+                  hint="Turn off to keep it as a draft"
+                  checked={form.isActive}
+                  onChange={(isActive) => set({ isActive })}
+                />
+              )}
               <Input
                 label="Date"
+                hint={
+                  new Date(form.publishedAt) > new Date()
+                    ? "The post appears on this date"
+                    : undefined
+                }
                 type="datetime-local"
                 value={toLocalInput(form.publishedAt)}
                 onChange={(event) =>
@@ -168,7 +187,15 @@ function Editor({ post }: { post?: Journal }) {
               />
             </div>
           </Card>
-          {post && (
+          <Card title="Search engines">
+            <SeoFields
+              value={form.seo}
+              titlePlaceholder={form.title}
+              descriptionPlaceholder={form.excerpt}
+              onChange={(seo) => set({ seo })}
+            />
+          </Card>
+          {post && !isLocked && (
             <Button
               variant="danger"
               onClick={async () => {

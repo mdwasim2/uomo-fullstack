@@ -133,7 +133,7 @@ const updateDeliveryChargeSettings = async (
       currency: nextCurrency || "BDT",
       updatedBy: userId || settings.updatedBy,
     },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
 
   return {

@@ -12,6 +12,8 @@ import {
   Partners,
   Reviews,
   RichText,
+  Stats,
+  Testimonials,
 } from "./MoreSections";
 import ProductRow from "./ProductRow";
 import ProductTabs from "./ProductTabs";
@@ -32,10 +34,16 @@ const SECTIONS = {
   partners: Partners,
   gallery: Gallery,
   newsletter: Newsletter,
+  testimonials: Testimonials,
+  stats: Stats,
 };
 
-/** Draws the sections in the order set in the dashboard. */
-const HomeSections = ({ sections }) =>
+/**
+ * Draws the sections in the order set in the dashboard. `alts` holds the
+ * descriptions of images, by address. `hasHeading` is for pages that already
+ * have a main heading above.
+ */
+const HomeSections = ({ sections, alts = {}, hasHeading = false }) =>
   sections.map(({ id, type, settings, data }, index) => {
     const Section = SECTIONS[type];
     return (
@@ -44,7 +52,8 @@ const HomeSections = ({ sections }) =>
           <Section
             settings={settings || {}}
             data={data}
-            isFirst={index === 0}
+            alts={alts}
+            isFirst={index === 0 && !hasHeading}
           />
         </div>
       )

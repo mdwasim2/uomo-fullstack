@@ -23,7 +23,7 @@ const createBrand = async (payload) => Brand.create(payload);
 const updateBrand = async (id, payload) => {
   const existing = await getBrandById(id);
   const updated = await Brand.findByIdAndUpdate(id, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).lean();
   // Products store the name, so a rename has to follow through
@@ -49,21 +49,21 @@ const approveBrand = async (id) =>
   Brand.findByIdAndUpdate(
     id,
     { status: "approved", isActive: true },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
 
 const rejectBrand = async (id) =>
   Brand.findByIdAndUpdate(
     id,
     { status: "rejected", isActive: false },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
 
 const toggleBrandActive = async (id, isActive) =>
   Brand.findOneAndUpdate(
     { _id: id, status: "approved" },
     { isActive },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
 
 module.exports = {

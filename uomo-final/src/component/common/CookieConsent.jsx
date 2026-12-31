@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import useHydrated from "@/coustomHook/useHydrated";
-import { usePublishedPages } from "@/lib/settingsContext";
+import { usePublishedPages, useSettings } from "@/lib/settingsContext";
+import useConsentStore, { hasTracking } from "@/store/consent";
 
 const ACCEPTED_KEY = "uomo-cookie-consent-accepted";
 
@@ -22,7 +23,15 @@ const CookieConsent = () => {
     /privacy|cookie/.test(slug),
   );
 
-  if (!isHydrated || isClosed || wasAccepted()) return null;
+  const settings = useSettings();
+  const { allowsTracking, answer } = useConsentStore();
+  // An earlier "OK" was about signing in and the cart, not about measuring
+  const mustAsk =
+    hasTracking(settings) &&
+    settings.tracking.askConsent &&
+    allowsTracking === null;
+
+  if (!isHydrated || (!mustAsk && (isClosed || wasAccepted()))) return null;
 
   const accept = () => {
     try {
@@ -40,6 +49,8 @@ const CookieConsent = () => {
     >
       <p className="texts_14_regular text-head">
         We use cookies to keep you signed in and remember your cart.
+        {mustAsk &&
+          " With your permission, we also measure how the site is used."}
         {policy && (
           <>
             {" "}
@@ -52,9 +63,30 @@ const CookieConsent = () => {
           </>
         )}
       </p>
-      <button type="button" onClick={accept} className="btn min-h-10 px-6">
-        OK
-      </button>
+      {mustAsk ? (
+        <div className="flex gap-3">
+          {[
+            ["Decline", false],
+            ["Allow", true],
+          ].map(([label, value]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                answer(value);
+                accept();
+              }}
+              className="btn btn-outline min-h-10 px-6"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button type="button" onClick={accept} className="btn min-h-10 px-6">
+          OK
+        </button>
+      )}
     </section>
   );
 };

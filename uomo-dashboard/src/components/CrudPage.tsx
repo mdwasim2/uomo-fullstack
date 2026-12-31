@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Plus } from "lucide-react";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { useAction, useList, useListState } from "../lib/hooks";
 import {
   DataTable,
@@ -12,7 +13,14 @@ import {
 } from "./DataTable";
 import { Dialog, useConfirm } from "./Dialog";
 import { Fields, type FieldDef, type Values } from "./Fields";
-import { Button, Card, Empty, PageHeader, type Option } from "./ui";
+import {
+  Button,
+  Card,
+  Empty,
+  PageHeader,
+  PublishNote,
+  type Option,
+} from "./ui";
 
 /** A list with a drawer to add, edit and delete; enough for most records. */
 export function CrudPage<T extends { _id: string }>({
@@ -33,6 +41,7 @@ export function CrudPage<T extends { _id: string }>({
   emptyText,
   canDelete = true,
   extra,
+  live,
 }: {
   title: string;
   description?: string;
@@ -52,6 +61,8 @@ export function CrudPage<T extends { _id: string }>({
   canDelete?: boolean;
   /** Extra buttons for the record being edited */
   extra?: (row: T, close: () => void) => ReactNode;
+  /** Records are on the website while `isActive` is on */
+  live?: boolean;
 }) {
   const { values, set, page } = useListState();
   const [, setParams] = useSearchParams();
@@ -66,6 +77,10 @@ export function CrudPage<T extends { _id: string }>({
     values: Values;
   } | null>(null);
   const confirm = useConfirm();
+  const { canPublish } = useAuth();
+  const mustDraft = live && !canPublish;
+  const isLocked =
+    mustDraft && (editing?.row as { isActive?: boolean } | null)?.isActive;
   const close = () => setEditing(null);
   const refresh = [url, listUrl];
 
@@ -180,7 +195,7 @@ export function CrudPage<T extends { _id: string }>({
           onSubmit={() => save.mutate(editing)}
           footer={
             <>
-              {editing.row && canDelete && (
+              {editing.row && canDelete && !isLocked && (
                 <Button
                   variant="danger"
                   className="mr-auto"
@@ -201,14 +216,24 @@ export function CrudPage<T extends { _id: string }>({
                 </Button>
               )}
               <Button onClick={close}>Cancel</Button>
-              <Button variant="primary" type="submit" busy={save.isPending}>
+              <Button
+                variant="primary"
+                type="submit"
+                busy={save.isPending}
+                disabled={isLocked}
+              >
                 Save
               </Button>
             </>
           }
         >
+          <PublishNote show={Boolean(mustDraft)} isLive={Boolean(isLocked)} />
           <Fields
-            fields={fields}
+            fields={
+              mustDraft
+                ? fields.filter((field) => field.name !== "isActive")
+                : fields
+            }
             values={editing.values}
             onChange={(next) => setEditing({ ...editing, values: next })}
           />

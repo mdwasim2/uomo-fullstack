@@ -13,7 +13,7 @@ const PRODUCT_SOURCES = [
   "manual",
 ];
 
-/** Settings accepted by each homepage section type. */
+/** Settings accepted by each section type. */
 const SECTION_SETTINGS = {
   hero: {
     slides: z
@@ -34,7 +34,13 @@ const SECTION_SETTINGS = {
       .default([]),
     autoplaySeconds: z.number().int().min(0).max(30).default(5),
   },
-  categories: { eyebrow: text(40), title: text(80), limit: limit(4) },
+  categories: {
+    eyebrow: text(40),
+    title: text(80),
+    limit: limit(4),
+    // Empty means the first ones in the order set under Categories
+    categoryIds: z.array(objectId).max(24).default([]),
+  },
   productTabs: {
     title: text(80),
     limit: limit(8),
@@ -107,8 +113,30 @@ const SECTION_SETTINGS = {
       .max(4)
       .default([]),
   },
+  testimonials: {
+    title: text(80),
+    items: z
+      .array(
+        z.object({
+          quote: text(600),
+          name: text(80),
+          detail: text(80),
+          image: imageUrl,
+          rating: z.number().int().min(0).max(5).default(0),
+        }),
+      )
+      .max(12)
+      .default([]),
+  },
+  stats: {
+    title: text(80),
+    items: z
+      .array(z.object({ value: text(20), label: text(60) }))
+      .max(6)
+      .default([]),
+  },
   journal: { title: text(80), limit: limit(3) },
-  faq: { title: text(80), limit: limit(6) },
+  faq: { title: text(80), limit: limit(6), group: text(60) },
   partners: { title: text(80) },
   gallery: { title: text(80), limit: limit(12) },
   newsletter: { title: text(80), text: text(200) },
@@ -126,14 +154,15 @@ const sectionSchema = z.discriminatedUnion(
   ),
 );
 
-const homeSchema = z.object({
-  sections: z
-    .array(sectionSchema)
-    .max(40)
-    .refine(
-      (items) => new Set(items.map((item) => item.id)).size === items.length,
-      "Section ids must be unique",
-    ),
-});
+/** The homepage and every other page are built from the same sections. */
+const sectionsSchema = z
+  .array(sectionSchema)
+  .max(40)
+  .refine(
+    (items) => new Set(items.map((item) => item.id)).size === items.length,
+    "Section ids must be unique",
+  );
 
-module.exports = { homeSchema, PRODUCT_SOURCES };
+const homeSchema = z.object({ sections: sectionsSchema });
+
+module.exports = { homeSchema, sectionsSchema, PRODUCT_SOURCES };

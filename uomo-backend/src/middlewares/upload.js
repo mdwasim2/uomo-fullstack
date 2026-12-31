@@ -24,29 +24,51 @@ const detectImageType = (buffer) =>
     ? SIGNATURES.find((item) => item.test(buffer))?.type || null
     : null;
 
+/** The type of a file the media library accepts. */
+const detectFileType = (buffer) =>
+  buffer.slice(0, 5).toString() === "%PDF-"
+    ? "application/pdf"
+    : detectImageType(buffer);
+
 const uploader = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 20, fieldSize: 2 * 1024 * 1024 },
 });
 
-const checkImages = (req, _res, next) => {
+const check = (detect, accepted) => (req, _res, next) => {
   const files = req.file ? [req.file] : req.files || [];
-  const bad = files.find((file) => !detectImageType(file.buffer));
+  const bad = files.find((file) => !detect(file.buffer));
   next(
     bad
-      ? httpError(
-          400,
-          `${bad.originalname} is not a JPG, PNG, WebP, AVIF, GIF or ICO image`,
-        )
+      ? httpError(400, `${bad.originalname} is not a ${accepted}`)
       : undefined,
   );
 };
+const checkImages = check(
+  detectImageType,
+  "JPG, PNG, WebP, AVIF, GIF or ICO image",
+);
+const checkMedia = check(
+  detectFileType,
+  "JPG, PNG, WebP, AVIF, GIF or ICO image, or a PDF",
+);
 
 const imageUpload = {
   single: (field) => [uploader.single(field), checkImages],
   array: (field, max) => [uploader.array(field, max), checkImages],
 };
 
+const mediaUpload = {
+  single: (field) => [uploader.single(field), checkMedia],
+  array: (field, max) => [uploader.array(field, max), checkMedia],
+};
+
 const csvUpload = uploader.single("file");
 
-module.exports = { imageUpload, csvUpload, detectImageType };
+module.exports = {
+  imageUpload,
+  mediaUpload,
+  csvUpload,
+  detectImageType,
+  detectFileType,
+};

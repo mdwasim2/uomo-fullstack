@@ -17,7 +17,7 @@ const ALIGN = {
   right: "items-end text-right",
 };
 
-const Slide = ({ slide, isFirst, isActive }) => {
+const Slide = ({ slide, alts, isFirst, isActive }) => {
   const isLight = slide.textColor === "light";
   const color = isLight ? "text-white" : "text-head";
   const accent = isLight ? "text-white" : "text-second-red";
@@ -32,6 +32,7 @@ const Slide = ({ slide, isFirst, isActive }) => {
     <div className="relative aspect-[4/5] max-h-[560px] w-full overflow-hidden bg-slide sm:aspect-[1920/750] sm:max-h-none">
       <Images
         imgSrc={slide.image}
+        imgAlt={alts[slide.image]}
         priority={isFirst}
         sizes="100vw"
         // The original artwork has a white frame drawn into it; scale it away
@@ -40,6 +41,7 @@ const Slide = ({ slide, isFirst, isActive }) => {
       {slide.overlayImage && (
         <Images
           imgSrc={slide.overlayImage}
+          imgAlt={alts[slide.overlayImage]}
           priority={isFirst}
           sizes="(min-width: 640px) 25vw, 60vw"
           className="absolute bottom-0 right-0 h-[62%] w-auto sm:right-[21%] sm:h-[93%]"
@@ -80,7 +82,7 @@ const Slide = ({ slide, isFirst, isActive }) => {
   );
 };
 
-const Hero = ({ settings, isFirst }) => {
+const Hero = ({ settings, alts, isFirst }) => {
   const slides = (settings.slides || []).filter(
     (slide) => slide.image || slide.title,
   );
@@ -118,6 +120,7 @@ const Hero = ({ settings, isFirst }) => {
                   {({ isActive }) => (
                     <Slide
                       slide={slide}
+                      alts={alts}
                       isFirst={isFirst && index === 0}
                       isActive={isActive}
                     />

@@ -52,5 +52,6 @@ module.exports = {
       }),
   }),
   formLimiter: limiter(15, 30, slowDown),
+  vitalsLimiter: limiter(15, 200, slowDown),
   orderLimiter: limiter(15, 40, slowDown),
 };

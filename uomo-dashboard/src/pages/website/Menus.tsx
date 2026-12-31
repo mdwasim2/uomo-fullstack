@@ -18,10 +18,7 @@ export default function Menus() {
     "header",
     "footer",
   ]);
-  const pages = useList<Page>("/cms/admin/pages", {
-    status: "published",
-    limit: 100,
-  });
+  const pages = useList<Page>("/cms/pages");
   if (query.isError) return <LoadError message={errorMessage(query.error)} />;
   if (!draft) return <PageSkeleton />;
   return (

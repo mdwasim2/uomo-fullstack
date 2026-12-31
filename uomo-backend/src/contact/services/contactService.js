@@ -63,7 +63,7 @@ const updateContactMessage = async (id, status) => {
   const message = await ContactMessage.findByIdAndUpdate(
     id,
     { status },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
   if (!message) throw httpError(404, "Message not found");
   return message;

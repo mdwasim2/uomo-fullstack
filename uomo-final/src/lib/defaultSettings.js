@@ -11,6 +11,8 @@ export const defaultSettings = {
     phone: "",
     address: "",
     hours: "",
+    legalName: "",
+    registration: "",
   },
   announcement: { enabled: false, text: "", url: "" },
   appearance: {
@@ -51,6 +53,14 @@ export const defaultSettings = {
     shareImage: "",
     allowIndexing: true,
     googleVerification: "",
+    bingVerification: "",
+    xHandle: "",
+  },
+  tracking: {
+    googleAnalyticsId: "",
+    googleTagManagerId: "",
+    metaPixelId: "",
+    askConsent: true,
   },
   checkout: {
     payments: [],

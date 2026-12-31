@@ -10,10 +10,7 @@ import "swiper/css/pagination";
 import Images from "@/component/common/Images";
 import Container from "@/component/common/Container";
 import { formatBDT } from "@/lib/money";
-import { productPath, shopPath } from "@/lib/product";
-
-export const categoryPath = (category) =>
-  shopPath({ category: category?.title });
+import { categoryPath, productPath, shopPath } from "@/lib/product";
 
 const Eyebrow = ({ children }) =>
   children ? (

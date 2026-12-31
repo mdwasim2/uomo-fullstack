@@ -2,6 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import CookieConsent from "@/component/common/CookieConsent";
+import Tracking from "@/component/common/Tracking";
+import WebVitals from "@/component/common/WebVitals";
 import Footer from "@/component/common/Footer";
 import NewsletterPopup from "@/component/common/Newsletterpopup";
 import Toaster from "@/component/common/Toaster";
@@ -33,6 +35,8 @@ const AppChrome = ({ children }) => {
       <CookieConsent />
       {pathname === "/" && <NewsletterPopup />}
       <Toaster />
+      <Tracking />
+      <WebVitals />
     </>
   );
 };

@@ -3,8 +3,10 @@
 import {
   FaFacebookF,
   FaInstagram,
+  FaLinkedinIn,
   FaPinterest,
   FaTiktok,
+  FaWhatsapp,
   FaXTwitter,
   FaYoutube,
 } from "react-icons/fa6";
@@ -17,6 +19,8 @@ const PROFILES = [
   ["youtube", "YouTube", FaYoutube],
   ["tiktok", "TikTok", FaTiktok],
   ["pinterest", "Pinterest", FaPinterest],
+  ["linkedin", "LinkedIn", FaLinkedinIn],
+  ["whatsapp", "WhatsApp", FaWhatsapp],
 ];
 
 /** Only the profiles filled in on the dashboard. */

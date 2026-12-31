@@ -24,6 +24,7 @@ import { money, number, plural } from "../lib/format";
 import { useAction, useList } from "../lib/hooks";
 import type { Order, Product, Report } from "../lib/types";
 import { orderColumns } from "./Orders";
+import WebsiteOverview from "./WebsiteOverview";
 
 const DAYS = [7, 30, 90];
 const dayString = (daysAgo: number) => {
@@ -55,6 +56,7 @@ export default function Overview() {
           )}
           {auth.can("inventory.manage") && <StockAlerts />}
         </div>
+        <WebsiteOverview />
       </div>
     </>
   );

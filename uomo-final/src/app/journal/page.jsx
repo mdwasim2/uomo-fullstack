@@ -1,13 +1,30 @@
-import { fetchJournals } from "@/api/serverFetch";
+import { fetchBuiltInPage, fetchJournals } from "@/api/serverFetch";
+import PageHeader from "@/component/common/PageHeader";
+import PageSections from "@/component/common/PageSections";
 import BlogVariant from "@/component/journal/blogPost/BlogVariant";
-import { pageMetadata } from "@/lib/seo";
+import { builtInMetadata } from "@/lib/pageMetadata";
 
-export const metadata = pageMetadata({
-  title: "Journal",
-  description: "Stories, styling and news from the store.",
-  path: "/journal",
-});
+export const generateMetadata = builtInMetadata("journal");
 
-const Page = async () => <BlogVariant journals={await fetchJournals()} />;
+const Page = async () => {
+  const [journals, page] = await Promise.all([
+    fetchJournals(),
+    fetchBuiltInPage("journal"),
+  ]);
+  return (
+    <>
+      <BlogVariant
+        journals={journals}
+        title={page?.title}
+        header={
+          page?.banner?.image || page?.banner?.text || page?.content ? (
+            <PageHeader page={page} slug="journal" />
+          ) : null
+        }
+      />
+      <PageSections page={page} />
+    </>
+  );
+};
 
 export default Page;

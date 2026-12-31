@@ -32,7 +32,26 @@ const SHARED: FieldDef[] = [
 const FIELDS: Record<Editing["kind"], FieldDef[]> = {
   category: [
     ...SHARED,
+    {
+      name: "slug",
+      label: "Address",
+      required: false,
+      hint: "The part after /category/. Made from the name if empty. The old address keeps working after a change.",
+    },
+    {
+      name: "description",
+      label: "Description",
+      type: "textarea",
+      required: false,
+      hint: "Shown at the top of the category's page",
+    },
     { name: "image", label: "Image", type: "image" },
+    {
+      name: "imageAlt",
+      label: "What the image shows",
+      required: false,
+      hint: "Read out to people who cannot see it",
+    },
     {
       name: "seoTitle",
       label: "Search engine title",
@@ -187,7 +206,10 @@ export default function Categories() {
                           values: {
                             title: item.title,
                             subtitle: item.subtitle || "",
+                            slug: item.slug,
+                            description: item.description || "",
                             image: item.image,
+                            imageAlt: item.imageAlt || "",
                             isActive: item.isActive,
                             seoTitle: item.seo?.title || "",
                             seoDescription: item.seo?.description || "",

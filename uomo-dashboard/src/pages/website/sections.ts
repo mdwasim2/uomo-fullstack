@@ -6,17 +6,20 @@ import {
   GalleryHorizontalEnd,
   Grid2x2,
   Handshake,
+  Hash,
   Images,
   LayoutGrid,
   Mail,
   MessageSquareQuote,
   Newspaper,
+  Quote,
   Rows3,
   Shirt,
   Timer,
   type LucideIcon,
 } from "lucide-react";
 import type { FieldDef, Values } from "../../components/Fields";
+import type { Category } from "../../lib/types";
 
 const button: FieldDef[] = [
   { name: "buttonLabel", label: "Button text", half: true },
@@ -46,11 +49,11 @@ export type SectionType = {
   label: string;
   hint: string;
   icon: LucideIcon;
-  fields: FieldDef[] | ((categories: string[]) => FieldDef[]);
+  fields: FieldDef[] | ((categories: Category[]) => FieldDef[]);
   initial: Values;
 };
 
-/** The sections a homepage is built from; mirrors homeSchema.js in the API. */
+/** The sections pages are built from; mirrors homeSchema.js in the API. */
 export const SECTION_TYPES: Record<string, SectionType> = {
   hero: {
     label: "Slideshow",
@@ -117,8 +120,29 @@ export const SECTION_TYPES: Record<string, SectionType> = {
     label: "Categories",
     hint: "Category pictures with links",
     icon: Grid2x2,
-    initial: { eyebrow: "", title: "Shop by category", limit: 4 },
-    fields: [{ name: "eyebrow", label: "Small line above" }, title, limit()],
+    initial: {
+      eyebrow: "",
+      title: "Shop by category",
+      limit: 4,
+      categoryIds: [],
+    },
+    fields: (categories) => [
+      { name: "eyebrow", label: "Small line above" },
+      title,
+      {
+        name: "categoryIds",
+        label: "Categories",
+        type: "checks",
+        options: categories
+          .filter((item) => item.isActive)
+          .map((item) => ({ value: item._id, label: item.title })),
+        hint: "Shown in the order you tick them. Tick none to show the first ones from your list.",
+      },
+      {
+        ...limit(),
+        when: (values) => !(values.categoryIds as string[])?.length,
+      },
+    ],
   },
   productTabs: {
     label: "Products in tabs",
@@ -173,10 +197,10 @@ export const SECTION_TYPES: Record<string, SectionType> = {
         name: "category",
         label: "Category",
         type: "select",
-        options: ["", ...categories].map((value) => ({
-          value,
-          label: value || "Choose a category",
-        })),
+        options: [
+          { value: "", label: "Choose a category" },
+          ...categories.map(({ title }) => ({ value: title, label: title })),
+        ],
         when: (values) => values.source === "category",
       },
       {
@@ -287,6 +311,64 @@ export const SECTION_TYPES: Record<string, SectionType> = {
     initial: { title: "What customers say", limit: 6 },
     fields: [title, limit()],
   },
+  testimonials: {
+    label: "Testimonials",
+    hint: "Quotes you type in yourself",
+    icon: Quote,
+    initial: { title: "", items: [] },
+    fields: [
+      title,
+      {
+        name: "items",
+        label: "Quotes",
+        type: "list",
+        itemLabel: "quote",
+        max: 12,
+        hint: "Only use words people really said, with their permission",
+        newItem: { quote: "", name: "", detail: "", image: "", rating: 0 },
+        fields: [
+          { name: "quote", label: "Quote", type: "textarea" },
+          { name: "name", label: "Name", half: true },
+          {
+            name: "detail",
+            label: "About them",
+            half: true,
+            placeholder: "Dhaka",
+          },
+          {
+            name: "rating",
+            label: "Stars",
+            type: "number",
+            max: 5,
+            required: true,
+            hint: "0 shows no stars",
+          },
+          { name: "image", label: "Photo", type: "image" },
+        ],
+      },
+    ],
+  },
+  stats: {
+    label: "Numbers",
+    hint: "Large figures, such as years open or shops",
+    icon: Hash,
+    initial: { title: "", items: [] },
+    fields: [
+      title,
+      {
+        name: "items",
+        label: "Numbers",
+        type: "list",
+        itemLabel: "number",
+        max: 6,
+        newItem: { value: "", label: "" },
+        fields: [
+          { name: "value", label: "Number", placeholder: "12", half: true },
+          { name: "label", label: "What it counts", half: true },
+        ],
+      },
+    ],
+  },
   benefits: {
     label: "Why shop here",
     hint: "Short promises with an icon",
@@ -332,10 +414,19 @@ export const SECTION_TYPES: Record<string, SectionType> = {
   },
   faq: {
     label: "Questions",
-    hint: "The first questions from your FAQ",
+    hint: "Questions from your FAQ",
     icon: CircleHelp,
-    initial: { title: "Questions", limit: 6 },
-    fields: [title, limit()],
+    initial: { title: "Questions", limit: 6, group: "" },
+    fields: [
+      title,
+      limit(),
+      {
+        name: "group",
+        label: "Only this group",
+        half: true,
+        hint: "Its name under FAQ. Empty shows all.",
+      },
+    ],
   },
   partners: {
     label: "Partner logos",

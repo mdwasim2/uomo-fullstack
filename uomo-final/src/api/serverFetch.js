@@ -43,19 +43,32 @@ export const fetchSettings = async () => {
   }
 };
 
-/** Homepage sections with their products, categories and posts filled in. */
+/** `sections` with their products and posts, and `alts`: descriptions by image. */
 export const fetchHome = async () => {
   try {
-    return (await request("/cms/home", 30))?.sections ?? [];
+    return (await request("/cms/home", 30)) ?? { sections: [] };
   } catch (error) {
     console.error("Could not load the homepage:", error.message);
-    return [];
+    return { sections: [] };
   }
 };
 
 export const fetchPages = () => fetchList("/cms/pages", 30);
 export const fetchPage = (slug) =>
   request(`/cms/pages/slug/${encodeURIComponent(slug)}`, 30);
+
+/**
+ * What the dashboard changed about a page the storefront draws itself, or null.
+ * These pages have texts of their own, so they also open without the API.
+ */
+export const fetchBuiltInPage = async (slug) => {
+  try {
+    return await fetchPage(slug);
+  } catch (error) {
+    console.error("Could not load the texts of", slug, error.message);
+    return null;
+  }
+};
 export const fetchFaqs = () => fetchList("/cms/faqs", 30);
 
 // ── Catalog ──
@@ -63,15 +76,20 @@ export const fetchFaqs = () => fetchList("/cms/faqs", 30);
 export const fetchCategories = () =>
   fetchList("/categories?isActive=true&limit=200");
 
+export const fetchCategoryBySlug = (slug) =>
+  request(`/categories/slug/${encodeURIComponent(slug)}`, 60);
+
 /** Categories with their subcategories, for menus. */
 export const fetchCategoryTree = async () => {
   const [categories, subcategories] = await Promise.all([
     fetchCategories(),
     fetchList("/subcategories?isActive=true&limit=500&sort=title"),
   ]);
-  return categories.map(({ _id, title, image }) => ({
+  return categories.map(({ _id, title, slug, image, imageAlt }) => ({
     _id,
     title,
+    slug,
+    imageAlt,
     image,
     children: subcategories
       .filter((item) => item.category?._id === _id)

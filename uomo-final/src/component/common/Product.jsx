@@ -62,7 +62,7 @@ const Product = ({
           <button
             type="button"
             onClick={handleAdd}
-            aria-label={`Add ${product.title} to cart`}
+            aria-label={`Add to cart: ${product.title}`}
             className="absolute inset-x-3 bottom-3 h-11 bg-white texts_14_medium uppercase text-head transition-[opacity,background-color,color] duration-200 hover:bg-head hover:text-white focus-visible:opacity-100 lg:inset-x-6 lg:bottom-6 lg:h-12 lg:opacity-0 lg:group-hover:opacity-100"
           >
             Add to cart
@@ -74,8 +74,8 @@ const Product = ({
           {label && (
             <p className="truncate texts_14_regular text-second">{label}</p>
           )}
-          <Heading className="truncate font-normal! texts_16_regular text-head">
-            <Link to={path} className="hover:text-red">
+          <Heading className="font-normal! texts_16_regular text-head">
+            <Link to={path} className="block truncate hover:text-red">
               {product.title}
             </Link>
           </Heading>

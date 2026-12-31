@@ -4,7 +4,8 @@ const path = require("path");
 const cloudinary = require("cloudinary").v2;
 const Media = require("../models/mediaModel");
 const httpError = require("./httpError");
-const { detectImageType } = require("../middlewares/upload");
+const { prepareImage } = require("./images");
+const { detectFileType } = require("../middlewares/upload");
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -32,11 +33,15 @@ const localPathFor = (url) => {
   return match ? path.join(UPLOAD_DIR, match[1], match[2]) : null;
 };
 
+const EXTENSIONS = {
+  "image/jpeg": "jpg",
+  "image/x-icon": "ico",
+  "application/pdf": "pdf",
+};
+
 const saveLocally = async (buffer, folder) => {
-  const extension = (detectImageType(buffer) || "image/bin")
-    .split("/")[1]
-    .replace("jpeg", "jpg")
-    .replace("x-icon", "ico");
+  const type = detectFileType(buffer) || "image/bin";
+  const extension = EXTENSIONS[type] || type.split("/")[1];
   const safeFolder = String(folder).replace(/[^\w-]/g, "") || "uploads";
   const name = `${crypto.randomUUID()}.${extension}`;
   await fs.mkdir(path.join(UPLOAD_DIR, safeFolder), { recursive: true });
@@ -54,30 +59,57 @@ const extractPublicId = (url) => {
   return match ? decodeURIComponent(match[1]) : null;
 };
 
-const uploadBuffer = async (buffer, folder = "uomo") => {
-  if (!buffer || !Buffer.isBuffer(buffer)) {
-    throw new Error("Invalid buffer for Cloudinary upload");
+const isRawUrl = (url) => /\/raw\/upload\//.test(url);
+
+const sendToCloudinary = (buffer, options) =>
+  new Promise((resolve, reject) => {
+    cloudinary.uploader
+      .upload_stream(options, (error, result) =>
+        error ? reject(error) : resolve(result.secure_url),
+      )
+      .end(buffer);
+  });
+
+/** Store a picture and describe what was stored. */
+const storeImage = async (original, folder = "uomo") => {
+  if (!Buffer.isBuffer(original)) {
+    throw new Error("Invalid buffer for image upload");
   }
-
-  if (usesLocalStorage()) return saveLocally(buffer, folder);
-
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
+  const isLocal = usesLocalStorage();
+  const { buffer, ...details } = await prepareImage(original, {
+    toWebp: isLocal,
+  });
+  const url = isLocal
+    ? await saveLocally(buffer, folder)
+    : await sendToCloudinary(buffer, {
         folder,
         overwrite: true,
         resource_type: "image",
         unique_filename: true,
-      },
-      (error, result) => {
-        if (error) return reject(error);
-        resolve(result.secure_url);
-      },
-    );
-
-    stream.end(buffer);
-  });
+      });
+  return { url, ...details, size: buffer.length, kind: "image" };
 };
+
+/** Store a file that is not a picture, such as a PDF, unchanged. */
+const storeFile = async (buffer, folder = "uomo") => {
+  const url = usesLocalStorage()
+    ? await saveLocally(buffer, folder)
+    : await sendToCloudinary(buffer, {
+        folder,
+        resource_type: "raw",
+        // Raw files keep their extension in the id, which sets their type
+        public_id: `${crypto.randomUUID()}.pdf`,
+      });
+  return {
+    url,
+    mimeType: "application/pdf",
+    size: buffer.length,
+    kind: "file",
+  };
+};
+
+const uploadBuffer = async (buffer, folder) =>
+  (await storeImage(buffer, folder)).url;
 
 const uploadImage = async (image, folder = "uomo") => {
   if (Buffer.isBuffer(image)) {
@@ -122,11 +154,14 @@ const destroyImage = async (imageUrl) => {
     return true;
   }
 
-  const publicId = extractPublicId(imageUrl);
+  const isRaw = isRawUrl(imageUrl);
+  const publicId = isRaw
+    ? decodeURIComponent(imageUrl.replace(/^.*\/upload\/(?:v\d+\/)?/, ""))
+    : extractPublicId(imageUrl);
   if (!publicId) return false;
 
   const result = await cloudinary.uploader.destroy(publicId, {
-    resource_type: "image",
+    resource_type: isRaw ? "raw" : "image",
   });
 
   return result.result === "ok" || result.result === "not found";
@@ -150,6 +185,8 @@ const deleteImageByUrl = async (imageUrl) => {
 module.exports = {
   UPLOAD_DIR,
   destroyImage,
+  storeImage,
+  storeFile,
   uploadImage,
   deleteImageByUrl,
   isCloudinaryUrl,

@@ -27,6 +27,10 @@ const getCategory = asyncHandler(async (req, res) => {
   res.json(category);
 });
 
+const getCategoryBySlug = asyncHandler(async (req, res) => {
+  res.json(await categoryService.getCategoryBySlug(req.params.slug));
+});
+
 const createCategory = asyncHandler(async (req, res) => {
   if (req.file) {
     req.body.image = req.file;
@@ -67,6 +71,7 @@ const deleteCategory = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error("Category not found");
   }
+  res.locals.subject = category.title;
   res.json({ message: "Category removed" });
 });
 
@@ -107,6 +112,7 @@ module.exports = {
   reorderCategories,
   getAllCategories,
   getCategory,
+  getCategoryBySlug,
   createCategory,
   updateCategory,
   deleteCategory,

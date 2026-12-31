@@ -12,6 +12,11 @@ const LimitedEdition = require("../../models/limitedEditionModel");
 const PartnerCompany = require("../../models/partnerCompanyModel");
 const DeliveryCharge = require("../../models/deliveryChargeModel");
 const { homeSchema } = require("../schemas/homeSchema");
+const { withSlug } = require("../../categories/services/categoryService");
+const {
+  findMedia,
+  altTexts,
+} = require("../../media/services/mediaInfoService");
 
 const KEY = "home";
 
@@ -166,10 +171,17 @@ const resolveProducts = ({ source, category, productIds, limit }) => {
 };
 
 const resolvers = {
-  categories: async ({ limit }) => {
-    const items = await Category.find({ isActive: true })
-      .select("title subtitle image slotPosition displayOrder")
-      .lean();
+  categories: async ({ limit, categoryIds = [] }) => {
+    const items = (
+      await Category.find({ isActive: true })
+        .select("title slug subtitle image imageAlt slotPosition displayOrder")
+        .lean()
+    ).map(withSlug);
+    if (categoryIds.length) {
+      return categoryIds
+        .map((id) => items.find((item) => String(item._id) === id))
+        .filter(Boolean);
+    }
     // Categories given a homepage slot come first, in slot order
     const rank = (item) => item.slotPosition || 100 + (item.displayOrder || 0);
     return items.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
@@ -197,8 +209,8 @@ const resolvers = {
       .sort("-publishedAt")
       .limit(limit)
       .lean(),
-  faq: ({ limit }) =>
-    Faq.find({ isActive: true })
+  faq: ({ limit, group }) =>
+    Faq.find({ isActive: true, ...(group && { group }) })
       .select("question answer")
       .sort("displayOrder createdAt")
       .limit(limit)
@@ -227,14 +239,18 @@ const resolveSections = async (sections) =>
     })),
   );
 
-const getPublishedHome = async () => {
-  const saved = await loadDocument();
-  return {
-    sections: await resolveSections(
-      saved.data.sections.filter((section) => section.visible),
-    ),
-  };
+/** Sections as shoppers see them, with descriptions of their images. */
+const presentSections = async (all) => {
+  const sections = all.filter((section) => section.visible !== false);
+  const [resolved, media] = await Promise.all([
+    resolveSections(sections),
+    findMedia(sections),
+  ]);
+  return { sections: resolved, alts: altTexts(media, sections) };
 };
+
+const getPublishedHome = async () =>
+  presentSections((await loadDocument()).data.sections);
 
 const getHomeForEditing = async () => {
   const saved = await loadDocument();
@@ -283,4 +299,5 @@ module.exports = {
   publishHome,
   discardDraft,
   resolveSections,
+  presentSections,
 };

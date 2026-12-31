@@ -5,6 +5,7 @@ import {
   ClipboardList,
   CreditCard,
   FileText,
+  Gauge,
   Handshake,
   History,
   House,
@@ -18,6 +19,7 @@ import {
   PackageOpen,
   Palette,
   PanelTop,
+  ScanSearch,
   CircleHelp,
   Settings,
   Shirt,
@@ -42,7 +44,6 @@ export type NavItem = {
   badge?: string;
 };
 
-/** "admin" is not a permission anyone can be given, so only admins pass it. */
 export const NAV: { label?: string; items: NavItem[] }[] = [
   {
     items: [
@@ -95,7 +96,7 @@ export const NAV: { label?: string; items: NavItem[] }[] = [
         to: "/categories",
         label: "Categories",
         icon: Tags,
-        needs: ["products.manage"],
+        needs: ["categories.manage"],
       },
       {
         to: "/brands",
@@ -168,13 +169,13 @@ export const NAV: { label?: string; items: NavItem[] }[] = [
         to: "/website/home",
         label: "Homepage",
         icon: LayoutTemplate,
-        needs: ["content.manage"],
+        needs: ["home.manage"],
       },
       {
         to: "/website/pages",
         label: "Pages",
         icon: FileText,
-        needs: ["content.manage"],
+        needs: ["pages.manage"],
       },
       {
         to: "/website/journal",
@@ -198,19 +199,31 @@ export const NAV: { label?: string; items: NavItem[] }[] = [
         to: "/website/menus",
         label: "Menus",
         icon: PanelTop,
-        needs: ["content.manage"],
+        needs: ["appearance.manage"],
       },
       {
         to: "/website/appearance",
         label: "Appearance",
         icon: Palette,
-        needs: ["content.manage", "settings.manage"],
+        needs: ["appearance.manage", "settings.manage"],
       },
       {
         to: "/website/media",
         label: "Media library",
         icon: Images,
-        needs: ["content.manage"],
+        needs: ["media.manage"],
+      },
+      {
+        to: "/website/seo",
+        label: "Search engines",
+        icon: ScanSearch,
+        needs: ["seo.manage"],
+      },
+      {
+        to: "/website/speed",
+        label: "Speed",
+        icon: Gauge,
+        needs: ["reports.view"],
       },
       {
         to: "/website/partners",
@@ -246,9 +259,14 @@ export const NAV: { label?: string; items: NavItem[] }[] = [
         to: "/staff",
         label: "Staff and roles",
         icon: UserCog,
-        needs: ["admin"],
+        needs: ["staff.manage"],
       },
-      { to: "/activity", label: "Activity", icon: History, needs: ["admin"] },
+      {
+        to: "/activity",
+        label: "Activity",
+        icon: History,
+        needs: ["activity.view"],
+      },
     ],
   },
 ];

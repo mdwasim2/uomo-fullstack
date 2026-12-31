@@ -16,6 +16,26 @@ const cloudinaryUrl = (src, width) => {
   return `${src.slice(0, idx + marker.length)}f_auto,q_auto,c_limit,w_${width}/${rest}`;
 };
 
+// Images the API serves from its own disk go through Next's resizer. The widths
+// have to be ones it accepts.
+const API_UPLOADS = `${(
+  process.env.NEXT_PUBLIC_BACKEND_API_URL || "http://localhost:5000/api"
+).replace(/\/api\/?$/, "")}/uploads/`;
+const NEXT_WIDTHS = [128, 256, 384, 640, 828, 1080, 1920];
+const nextUrl = (src, width) =>
+  `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
+
+/** How to ask for a width, for images that come in several. */
+const resizer = (src) => {
+  if (src.includes(CLOUDINARY_UPLOAD))
+    return [cloudinaryUrl, CLOUDINARY_WIDTHS];
+  // SVGs are sharp at any size, and the resizer refuses them
+  if (src.startsWith(API_UPLOADS) && !/\.(svg|gif)$/i.test(src)) {
+    return [nextUrl, NEXT_WIDTHS];
+  }
+  return [];
+};
+
 const Images = ({
   imgSrc,
   className = "",
@@ -53,19 +73,17 @@ const Images = ({
     return null;
   }
 
-  const isCloudinary = resolvedSrc.includes(CLOUDINARY_UPLOAD);
+  const [resize, widths] = resizer(resolvedSrc);
 
   return (
     <img
-      src={isCloudinary ? cloudinaryUrl(resolvedSrc, 1080) : resolvedSrc}
+      src={resize ? resize(resolvedSrc, 1080) : resolvedSrc}
       srcSet={
-        isCloudinary
-          ? CLOUDINARY_WIDTHS.map(
-              (w) => `${cloudinaryUrl(resolvedSrc, w)} ${w}w`,
-            ).join(", ")
+        resize
+          ? widths.map((w) => `${resize(resolvedSrc, w)} ${w}w`).join(", ")
           : undefined
       }
-      sizes={isCloudinary ? sizes || "100vw" : sizes || undefined}
+      sizes={sizes || (resize && "100vw") || undefined}
       alt={alt}
       className={className}
       loading={isEager ? "eager" : loading}

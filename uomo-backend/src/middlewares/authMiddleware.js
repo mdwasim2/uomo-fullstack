@@ -2,7 +2,7 @@ const asyncHandler = require("express-async-handler");
 const User = require("../models/userModel");
 const httpError = require("../utils/httpError");
 const { verifyAccessToken } = require("../utils/jwtUtils");
-const { hasPermission } = require("../utils/permissions");
+const { hasPermission, rolePermissions } = require("../utils/permissions");
 
 /**
  * The Authorization header wins over the cookie. Cookies are shared by every
@@ -24,7 +24,7 @@ const loadUser = async (token) => {
   }
 
   const user = await User.findById(decoded.id)
-    .populate("staffRole", "name permissions")
+    .populate("staffRole", "name permissions version")
     .lean();
   if (!user || !user.isActive) throw httpError(401, "Not authorized");
 
@@ -36,7 +36,7 @@ const loadUser = async (token) => {
     role: user.role,
     merchantStatus: user.merchantStatus,
     roleName: user.staffRole?.name,
-    permissions: user.staffRole?.permissions || [],
+    permissions: rolePermissions(user.staffRole),
   };
 };
 
@@ -65,7 +65,7 @@ const guard = (allowed, message) => (req, _res, next) =>
 const isApprovedMerchant = (user) =>
   user?.role === "merchant" && user.merchantStatus === "approved";
 
-/** Admins only: staff accounts, roles and the activity log. */
+/** Super admins only: the account role "admin". */
 const admin = guard(
   (user) => user?.role === "admin",
   "Only an administrator can do this",
@@ -90,6 +90,30 @@ const canOrMerchant = (permission) =>
     "Your role does not allow this",
   );
 
+/**
+ * For records that are live while `isActive` is on. Staff who may edit but not
+ * publish can add and change hidden ones only. Runs after the body is read.
+ */
+const guardPublish = (Model) =>
+  asyncHandler(async (req, _res, next) => {
+    const { user } = req;
+    if (user.role !== "staff" || hasPermission(user, "content.publish")) {
+      return next();
+    }
+    const wantsLive = ["true", true].includes(req.body?.isActive);
+    if (req.method === "POST") {
+      req.body = { ...req.body, isActive: false };
+      return next();
+    }
+    const existing = await Model.findById(req.params.id)
+      .select("isActive")
+      .lean();
+    if (wantsLive || (existing && existing.isActive !== false)) {
+      throw httpError(403, "Someone with permission to publish has to do this");
+    }
+    return next();
+  });
+
 /** Anyone who may open the dashboard. */
 const dashboardUser = guard(
   (user) =>
@@ -106,6 +130,7 @@ module.exports = {
   merchant,
   can,
   canOrMerchant,
+  guardPublish,
   dashboardUser,
   isApprovedMerchant,
 };

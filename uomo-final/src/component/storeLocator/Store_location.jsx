@@ -6,7 +6,7 @@ import Container from "@/component/common/Container";
 import EmptyState from "@/component/common/EmptyState";
 import useStoreLocations from "@/coustomHook/useStoreLocations";
 
-const StoreLocation = () => {
+const StoreLocation = ({ header }) => {
   const {
     data: stores = [],
     isLoading,
@@ -33,7 +33,7 @@ const StoreLocation = () => {
 
   return (
     <Container className="pb-16 pt-10 lg:pb-24 lg:pt-16">
-      <h1 className="head_35_bold pb-8 text-head lg:pb-12">Find a store</h1>
+      {header}
       {isLoading ? (
         <div className="min-h-[480px]" />
       ) : isError ? (

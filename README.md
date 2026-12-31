@@ -56,6 +56,7 @@ npm run dev -- --port 5174      # uomo-dashboard
 
 ## More
 
+- [Website editor, roles, SEO and speed](docs/CMS.md)
 - [API](docs/API.md)
 - [Environment variables](docs/ENVIRONMENT.md)
 - [Project audit](PROJECT_AUDIT.md), [implementation plan](IMPLEMENTATION_PLAN.md) and [report of the overhaul](OVERNIGHT_REPORT.md)

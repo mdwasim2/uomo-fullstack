@@ -12,7 +12,7 @@ import { useSettings } from "@/lib/settingsContext";
 
 const EMPTY = { name: "", email: "", message: "" };
 
-const Contact = () => {
+const Contact = ({ header }) => {
   const { store } = useSettings();
   const [form, setForm] = useState(EMPTY);
   const set = (key) => (event) =>
@@ -32,7 +32,7 @@ const Contact = () => {
 
   return (
     <Container className="pb-16 pt-10 lg:pb-24 lg:pt-16">
-      <h1 className="head_35_bold pb-8 text-head lg:pb-12">Contact us</h1>
+      {header}
       <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-24">
         <div>
           {details.length > 0 && (

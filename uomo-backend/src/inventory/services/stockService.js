@@ -41,7 +41,7 @@ const applyChange = async ({
   const updated = await Model.findOneAndUpdate(
     filter,
     { $inc: { stock: change } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (!updated) return null;
 

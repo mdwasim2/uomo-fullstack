@@ -13,6 +13,7 @@ type Partner = {
 export default function Partners() {
   return (
     <CrudPage<Partner>
+      live
       title="Partners"
       description="Logos for the partner section of the homepage and the about page"
       noun="partner"

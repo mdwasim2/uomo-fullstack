@@ -17,7 +17,7 @@ const createEvent = async (payload) => Event.create(payload);
 
 const updateEvent = async (id, payload) =>
   Event.findByIdAndUpdate(id, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   })
     .populate("createdBy", "name email role")

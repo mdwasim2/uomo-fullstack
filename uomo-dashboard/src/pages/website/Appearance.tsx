@@ -21,7 +21,7 @@ const SHOP_LAYOUTS = [
 export default function Appearance() {
   const { can } = useAuth();
   const canBrand = can("settings.manage");
-  const canStyle = can("content.manage");
+  const canStyle = can("appearance.manage");
   // A group the role may not change must not be sent back
   const { draft, setGroup, query, save, isDirty, reset, guard, fonts } =
     useSettings([

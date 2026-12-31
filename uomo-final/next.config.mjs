@@ -3,8 +3,25 @@ import path from "path";
 const dashboardUrl =
   process.env.NEXT_PUBLIC_DASHBOARD_URL || "http://localhost:5174";
 
+const api = new URL(
+  process.env.NEXT_PUBLIC_BACKEND_API_URL || "http://localhost:5000/api",
+);
+
+const contentPolicy = (ancestors) => ({
+  key: "Content-Security-Policy",
+  value: `frame-ancestors ${ancestors}; object-src 'none'; base-uri 'self'`,
+});
+
 const nextConfig = {
   poweredByHeader: false,
+  images: {
+    formats: ["image/avif", "image/webp"],
+    // Uploads kept on the API's own disk; Cloudinary resizes its own
+    remotePatterns: [new URL("/uploads/**", api.origin)],
+    // Only while developing: a public server must not fetch private addresses
+    dangerouslyAllowLocalIP: ["localhost", "127.0.0.1"].includes(api.hostname),
+  },
+  experimental: { inlineCss: true },
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
@@ -21,6 +38,10 @@ const nextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000",
+        },
+        {
           key: "Permissions-Policy",
           value: "camera=(), microphone=(), geolocation=()",
         },
@@ -29,19 +50,12 @@ const nextConfig = {
     {
       // Nobody else may show the store inside their own page
       source: "/:path((?!preview/).*)",
-      headers: [
-        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-      ],
+      headers: [contentPolicy("'self'")],
     },
     {
-      // The dashboard shows the homepage preview while it is being edited
+      // The dashboard shows these previews while something is being edited
       source: "/preview/:path*",
-      headers: [
-        {
-          key: "Content-Security-Policy",
-          value: `frame-ancestors 'self' ${new URL(dashboardUrl).origin}`,
-        },
-      ],
+      headers: [contentPolicy(`'self' ${new URL(dashboardUrl).origin}`)],
     },
   ],
   // Addresses used by earlier versions of the site

@@ -23,6 +23,7 @@ Names the code reads. Keep the values out of git: `.env` files are ignored, `.en
 | `STORE_UTC_OFFSET` | no | Time zone of reports, such as `+06:00` |
 | `TRUST_PROXY` | no | Number of proxies in front of the API. 1 in production |
 | `RATE_LIMIT_DISABLED` | never in production | `true` turns rate limits off for tests |
+| `BACKUP_DIR` | no | Where `npm run migrate` writes its backup. `uomo-backend/backups` by default |
 | `SSL_ENABLED`, `SSL_KEY_PATH`, `SSL_CERT_PATH` | no | Serve HTTPS directly |
 
 ## Storefront (`uomo-final/.env`)

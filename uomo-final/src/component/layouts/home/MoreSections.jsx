@@ -18,7 +18,7 @@ const Section = ({ title, className = "", children }) => (
   </section>
 );
 
-export const ImageText = ({ settings }) => {
+export const ImageText = ({ settings, alts }) => {
   const { image, title, text, imageSide, buttonLabel, buttonUrl } = settings;
   if (!image && !title && !text) return null;
 
@@ -27,6 +27,7 @@ export const ImageText = ({ settings }) => {
       <Container className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
         <Images
           imgSrc={image}
+          imgAlt={alts[image]}
           sizes="(min-width: 1024px) 50vw, 100vw"
           className={`aspect-[4/3] w-full bg-secondbg object-cover ${imageSide === "right" ? "lg:order-2" : ""}`}
         />
@@ -85,6 +86,73 @@ export const Reviews = ({ settings, data }) =>
       </div>
     </Section>
   );
+
+/** Quotes picked by the store, unlike Reviews, which customers leave. */
+export const Testimonials = ({ settings, alts }) => {
+  const items = (settings.items || []).filter((item) => item.quote);
+  return (
+    items.length > 0 && (
+      <Section title={settings.title}>
+        <div
+          className={`grid gap-4 lg:gap-7.5 ${items.length === 1 ? "mx-auto max-w-[760px]" : items.length % 3 ? "md:grid-cols-2" : "md:grid-cols-3"}`}
+        >
+          {items.map((item, index) => (
+            <figure
+              key={item.name + index}
+              className="flex flex-col border border-footer p-6 lg:p-8"
+            >
+              {item.rating > 0 && <Stars value={item.rating} />}
+              <blockquote className="whitespace-pre-line py-4 leading-7! texts_16_regular text-head">
+                {item.quote}
+              </blockquote>
+              <figcaption className="mt-auto flex items-center gap-3 texts_14_medium text-head">
+                {item.image && (
+                  <Images
+                    imgSrc={item.image}
+                    imgAlt={alts[item.image]}
+                    sizes="48px"
+                    className="h-12 w-12 rounded-full bg-secondbg object-cover"
+                  />
+                )}
+                <span>
+                  {item.name}
+                  {item.detail && (
+                    <span className="block font-normal text-second">
+                      {item.detail}
+                    </span>
+                  )}
+                </span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </Section>
+    )
+  );
+};
+
+export const Stats = ({ settings }) => {
+  const items = (settings.items || []).filter((item) => item.value);
+  return (
+    items.length > 0 && (
+      <Section title={settings.title}>
+        <dl className="flex flex-wrap justify-center gap-x-7.5 gap-y-10">
+          {items.map((item, index) => (
+            <div
+              key={item.label + index}
+              className="flex min-w-[140px] flex-1 basis-[160px] flex-col-reverse text-center"
+            >
+              <dt className="texts_16_regular text-second">{item.label}</dt>
+              <dd className="head_70_bold tabular-nums text-head">
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+    )
+  );
+};
 
 export const Journal = ({ settings, data }) =>
   data?.length > 0 && (
