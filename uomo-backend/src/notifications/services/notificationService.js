@@ -10,6 +10,28 @@ const notify = async (payload) => {
   }
 };
 
+const quietly = async (action) => {
+  try {
+    await action();
+  } catch (error) {
+    console.error("Notification failed:", error.message);
+  }
+};
+
+/** Notify again about the same thing: one notice, newest and unread. */
+const renotify = (payload) =>
+  quietly(async () => {
+    await Notification.deleteMany({ key: payload.key });
+    await Notification.create(payload);
+  });
+
+/** Correct a notice without making it unread again. */
+const amendNotice = (key, changes) =>
+  quietly(() => Notification.updateMany({ key }, { $set: changes }));
+
+const removeNotice = (key) =>
+  quietly(() => Notification.deleteMany({ key }));
+
 const visibleTo = (user) => ({
   permission: {
     $in: ALL_PERMISSIONS.filter((key) => hasPermission(user, key)),
@@ -37,4 +59,11 @@ const markRead = async (user, ids) =>
     { $addToSet: { readBy: user.id } },
   );
 
-module.exports = { notify, listNotifications, markRead };
+module.exports = {
+  notify,
+  renotify,
+  amendNotice,
+  removeNotice,
+  listNotifications,
+  markRead,
+};

@@ -2,7 +2,39 @@ const mongoose = require("mongoose");
 const Cart = require("../../models/cartModel");
 const Product = require("../../models/productModel");
 const Variant = require("../../models/variantModel");
+const User = require("../../models/userModel");
 const httpError = require("../../utils/httpError");
+const { contains, parseListOptions } = require("../../utils/query");
+const {
+  renotify,
+  amendNotice,
+  removeNotice,
+} = require("../../notifications/services/notificationService");
+
+const noticeKey = (userId) => `cart:${userId}`;
+
+const describeCart = (cart) => {
+  const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  return `${count} ${count === 1 ? "item" : "items"}, ৳${cart.total.toLocaleString("en-US")}`;
+};
+
+/** Tell the team about a cart that has not become an order yet. */
+const announceCart = async (cart) => {
+  const user = await User.findById(cart.user).select("name").lean();
+  await renotify({
+    type: "cart",
+    key: noticeKey(cart.user),
+    title: `${user?.name || "A customer"} added to their cart`,
+    body: describeCart(cart),
+    link: `/incomplete-orders?customer=${cart.user}`,
+    permission: "orders.view",
+  });
+};
+
+const refreshNotice = (cart) =>
+  cart.items.length
+    ? amendNotice(noticeKey(cart.user), { body: describeCart(cart) })
+    : removeNotice(noticeKey(cart.user));
 
 /** Current price and option details; the browser's copy may be out of date. */
 const findLine = async ({ product: productId, variantId }) => {
@@ -100,6 +132,7 @@ const addItemToCart = async (userId, request) => {
 
   cart.total = calculateTotal(cart.items);
   await cart.save();
+  await announceCart(cart);
 
   return cart;
 };
@@ -127,6 +160,7 @@ const updateCartItem = async (userId, productId, updates) => {
   cart.total = calculateTotal(cart.items);
 
   await cart.save();
+  await refreshNotice(cart);
   return cart;
 };
 
@@ -146,15 +180,46 @@ const removeCartItem = async (userId, productId, options = {}) => {
   cart.total = calculateTotal(cart.items);
 
   await cart.save();
+  await refreshNotice(cart);
   return cart;
 };
 
-const clearCart = async (userId) =>
-  Cart.findOneAndUpdate(
+const clearCart = async (userId) => {
+  const cart = await Cart.findOneAndUpdate(
     { user: userId },
     { items: [], total: 0 },
     { returnDocument: "after", upsert: true },
   ).lean();
+  await removeNotice(noticeKey(userId));
+  return cart;
+};
+
+/** Carts of signed-in customers that have not become an order. */
+const listIncomplete = async (query) => {
+  const { page, limit, skip } = parseListOptions(query);
+  const filter = { "items.0": { $exists: true } };
+  if (mongoose.isValidObjectId(query.customer)) {
+    filter.user = query.customer;
+  } else if (query.search) {
+    const match = contains(query.search);
+    filter.user = {
+      $in: await User.find({
+        $or: [{ name: match }, { email: match }, { phone: match }],
+      }).distinct("_id"),
+    };
+  }
+  const [items, total] = await Promise.all([
+    Cart.find(filter)
+      .sort("-updatedAt")
+      .skip(skip)
+      .limit(limit)
+      .populate("user", "name email phone")
+      .populate("items.product", "name images")
+      .lean(),
+    Cart.countDocuments(filter),
+  ]);
+  return { items, total, page, limit };
+};
 
 module.exports = {
   getCartByUser,
@@ -162,5 +227,6 @@ module.exports = {
   updateCartItem,
   removeCartItem,
   clearCart,
+  listIncomplete,
   createCart,
 };

@@ -59,4 +59,15 @@ const clear = asyncHandler(async (req, res) => {
   res.json(cart);
 });
 
-module.exports = { getCart, addItem, updateItem, removeItem, clear };
+const listIncomplete = asyncHandler(async (req, res) => {
+  res.json(await cartService.listIncomplete(req.query));
+});
+
+module.exports = {
+  getCart,
+  addItem,
+  updateItem,
+  removeItem,
+  clear,
+  listIncomplete,
+};

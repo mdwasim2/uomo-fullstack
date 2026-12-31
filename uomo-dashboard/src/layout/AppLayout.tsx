@@ -482,7 +482,12 @@ function Notifications() {
         >
           <Bell size={18} strokeWidth={1.5} aria-hidden />
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent ring-2 ring-surface" />
+            <span
+              aria-hidden
+              className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-medium text-white tabular-nums ring-2 ring-surface"
+            >
+              {unread > 99 ? "99+" : unread}
+            </span>
           )}
         </button>
       )}
@@ -536,7 +541,7 @@ function Notifications() {
             </ul>
           ) : (
             <Empty title="Nothing new">
-              New orders, returns, messages and stock alerts appear here.
+              New orders, carts, returns, messages and stock alerts appear here.
             </Empty>
           )}
         </div>

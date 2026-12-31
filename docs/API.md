@@ -22,6 +22,7 @@ Everything is under `/api`. `src/routes/index.js` in the backend lists the prefi
 | `GET /reviews/product/:id`, `/reviews/recent` | public | Reviews that are not hidden |
 | `POST /reviews/product/:id` | signed in | One review per product; posting again updates it |
 | `GET, POST, DELETE /cart`, `PUT, DELETE /cart/:productId` | signed in | Saved cart |
+| `GET /cart/incomplete?customer&search` | `orders.view` | Carts of signed-in customers that have not become an order. Each one is also a notification until then |
 | `GET, POST /wishlist`, `DELETE /wishlist/:productId` | signed in | Wishlist |
 | `POST /orders/quote` | public | `{ items: [{ product, variantId, quantity }], couponCode, district, email }`. Prices, discount and delivery, worked out on the server |
 | `POST /orders` | public, if guests may order | The quote's fields with addresses, `paymentMethod` and the `total` the customer saw. 409 if a price or stock changed |
