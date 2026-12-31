@@ -19,6 +19,7 @@ const PAGES: [path: string, load: Loader, nav?: string][] = [
   ["/reports", () => import("./pages/Reports")],
   ["/orders", () => import("./pages/Orders")],
   ["/orders/:id", () => import("./pages/OrderDetail"), "/orders"],
+  ["/incomplete-orders", () => import("./pages/IncompleteOrders")],
   ["/payments", () => import("./pages/Payments")],
   ["/returns", () => import("./pages/Returns")],
   ["/products", () => import("./pages/Products")],

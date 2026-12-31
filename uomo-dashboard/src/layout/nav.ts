@@ -23,6 +23,7 @@ import {
   CircleHelp,
   Settings,
   Shirt,
+  ShoppingCart,
   Star,
   Tags,
   TicketPercent,
@@ -65,6 +66,12 @@ export const NAV: { label?: string; items: NavItem[] }[] = [
         icon: ClipboardList,
         needs: ["orders.view"],
         badge: "orders",
+      },
+      {
+        to: "/incomplete-orders",
+        label: "Incomplete orders",
+        icon: ShoppingCart,
+        needs: ["orders.view"],
       },
       {
         to: "/payments",

@@ -203,6 +203,7 @@ describe("permissions", () => {
     "/products/admin",
     "/auth/allusers",
     "/notifications",
+    "/cart/incomplete",
   ];
 
   for (const path of [...adminOnly, ...dashboard]) {
@@ -590,6 +591,88 @@ describe("orders", () => {
     assert.equal((await refund(60)).body.paymentStatus, "partially_refunded");
     assert.equal((await refund(5000)).status, 400);
     assert.equal((await refund(1000)).body.paymentStatus, "refunded");
+  });
+});
+
+describe("cart and order notifications", () => {
+  const notices = async (token) =>
+    (await api("GET", "/notifications?limit=100", { token })).body;
+  const cartNotices = async (token) =>
+    (await notices(token)).items.filter((item) => item.type === "cart");
+  const add = (product, quantity = 1) =>
+    api("POST", "/cart", {
+      token: customer,
+      body: { product: product._id, quantity },
+    });
+  const read = (token, ids) =>
+    api("PUT", "/notifications/read", { token, body: { ids } });
+
+  test("a cart is announced until it becomes an order", async () => {
+    const product = await makeProduct();
+    await api("DELETE", "/cart", { token: customer });
+    await read(admin);
+    await read(packer);
+    assert.equal((await notices(admin)).unread, 0);
+
+    assert.equal((await add(product, 2)).status, 201);
+    assert.equal((await notices(admin)).unread, 1);
+    const [first] = await cartNotices(admin);
+    assert.equal(first.isRead, false);
+    assert.equal(first.body, "2 items, ৳2,000");
+    assert.equal(first.link, `/incomplete-orders?customer=${customerId}`);
+
+    // Looking at the list is not reading it, and reading is personal
+    assert.equal((await notices(admin)).unread, 1);
+    await read(admin, [first._id]);
+    assert.equal((await notices(admin)).unread, 0);
+    assert.equal((await notices(packer)).unread, 1);
+
+    // Changing a quantity corrects the notice; adding again makes it unread
+    const change = await api("PUT", `/cart/${product._id}`, {
+      token: customer,
+      body: { quantity: 1 },
+    });
+    assert.equal(change.status, 200);
+    assert.equal((await notices(admin)).unread, 0);
+    assert.equal((await cartNotices(admin))[0].body, "1 item, ৳1,000");
+    await add(product);
+    assert.equal((await notices(admin)).unread, 1);
+    assert.equal((await cartNotices(admin)).length, 1);
+
+    const { body: list } = await api(
+      "GET",
+      `/cart/incomplete?customer=${customerId}`,
+      { token: packer },
+    );
+    assert.equal(list.total, 1);
+    assert.equal(list.items[0].user.email, "nadia@example.com");
+    assert.equal(list.items[0].items[0].product.name, "Shirt");
+    const search = async (text) =>
+      (
+        await api("GET", `/cart/incomplete?search=${text}`, { token: admin })
+      ).body.total;
+    assert.equal(await search("nadia"), 1);
+    assert.equal(await search("nobody-here"), 0);
+
+    const placed = await order(
+      [{ product: product._id, quantity: 2 }],
+      {},
+      customer,
+    );
+    assert.equal(placed.status, 201);
+    assert.equal((await cartNotices(admin)).length, 0);
+    const { items, unread } = await notices(admin);
+    assert.equal(unread, 1);
+    assert.equal(items[0].link, `/orders/${placed.body._id}`);
+    assert.equal(await search("nadia"), 0);
+  });
+
+  test("removing the last product withdraws the notice", async () => {
+    const product = await makeProduct();
+    await add(product);
+    assert.equal((await cartNotices(admin)).length, 1);
+    await api("DELETE", `/cart/${product._id}`, { token: customer });
+    assert.equal((await cartNotices(admin)).length, 0);
   });
 });
 
