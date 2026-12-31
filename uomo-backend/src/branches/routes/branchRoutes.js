@@ -10,9 +10,9 @@ const {
 } = require("../controllers/branchController");
 const {
   protect,
-  admin,
+  can,
   merchant,
-  merchantOrAdmin,
+  canOrMerchant,
 } = require("../../middlewares/authMiddleware");
 
 const router = express.Router();
@@ -21,14 +21,14 @@ const router = express.Router();
 router.get("/", getAllBranches);
 router.get("/store-locator", getStoreLocations);
 router.get("/merchant/my-branches", protect, merchant, getMerchantBranches);
-router.post("/admin", protect, admin, createBranch);
-router.put("/admin/:id", protect, admin, updateBranch);
-router.delete("/admin/:id", protect, admin, deleteBranch);
+router.post("/admin", protect, can("content.manage"), createBranch);
+router.put("/admin/:id", protect, can("content.manage"), updateBranch);
+router.delete("/admin/:id", protect, can("content.manage"), deleteBranch);
 router.get("/:id", getBranch);
 
 // Merchant-only routes (approved merchants only)
-router.post("/", protect, merchantOrAdmin, createBranch);
-router.put("/:id", protect, merchantOrAdmin, updateBranch);
-router.delete("/:id", protect, merchantOrAdmin, deleteBranch);
+router.post("/", protect, canOrMerchant("content.manage"), createBranch);
+router.put("/:id", protect, canOrMerchant("content.manage"), updateBranch);
+router.delete("/:id", protect, canOrMerchant("content.manage"), deleteBranch);
 
 module.exports = router;

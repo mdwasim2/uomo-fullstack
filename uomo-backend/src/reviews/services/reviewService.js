@@ -3,6 +3,28 @@ const Review = require("../../models/reviewModel");
 const Product = require("../../models/productModel");
 const Order = require("../../models/orderModel");
 const httpError = require("../../utils/httpError");
+const { contains } = require("../../utils/query");
+const { notify } = require("../../notifications/services/notificationService");
+
+/** Copy the average onto the product, where cards and sorting read it. */
+const refreshRating = async (productId) => {
+  const [stats] = await Review.aggregate([
+    {
+      $match: {
+        product: new mongoose.Types.ObjectId(String(productId)),
+        isHidden: { $ne: true },
+      },
+    },
+    { $group: { _id: null, total: { $sum: 1 }, avg: { $avg: "$rating" } } },
+  ]);
+  await Product.updateOne(
+    { _id: productId },
+    {
+      rating: stats ? Math.round(stats.avg * 10) / 10 : 0,
+      reviewCount: stats?.total || 0,
+    },
+  );
+};
 
 const assertProductExists = async (productId) => {
   if (!mongoose.isValidObjectId(productId)) {
@@ -17,14 +39,19 @@ const listProductReviews = async (productId, { page, limit }) => {
   await assertProductExists(productId);
 
   const [items, stats] = await Promise.all([
-    Review.find({ product: productId })
+    Review.find({ product: productId, isHidden: { $ne: true } })
       .select("-user")
       .sort("-createdAt")
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
     Review.aggregate([
-      { $match: { product: new mongoose.Types.ObjectId(productId) } },
+      {
+        $match: {
+          product: new mongoose.Types.ObjectId(productId),
+          isHidden: { $ne: true },
+        },
+      },
       { $group: { _id: null, total: { $sum: 1 }, avg: { $avg: "$rating" } } },
     ]),
   ]);
@@ -39,7 +66,7 @@ const listProductReviews = async (productId, { page, limit }) => {
 };
 
 const listRecentReviews = async (limit) =>
-  Review.find({ rating: { $gte: 4 } })
+  Review.find({ rating: { $gte: 4 }, isHidden: { $ne: true } })
     .select("-user")
     .populate("product", "name slug images")
     .sort("-createdAt")
@@ -81,8 +108,75 @@ const saveReview = async (productId, user, { rating, comment }) => {
     { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
   ).lean();
 
+  await refreshRating(productId);
+  await notify({
+    type: "review",
+    title: `${numericRating}-star review from ${user.name}`,
+    body: text.slice(0, 120),
+    link: `/reviews?open=${review._id}`,
+    permission: "reviews.manage",
+  });
+
   delete review.user;
   return review;
 };
 
-module.exports = { listProductReviews, listRecentReviews, saveReview };
+const listAllReviews = async (
+  { search, rating, state },
+  { page, limit, skip, sort },
+) => {
+  const filter = {};
+  if (search) {
+    filter.$or = [
+      { reviewerName: contains(search) },
+      { comment: contains(search) },
+    ];
+  }
+  if (Number(rating)) filter.rating = Number(rating);
+  if (state === "hidden") filter.isHidden = true;
+  if (state === "unanswered") filter.reply = { $in: ["", null] };
+  if (state === "featured") filter.isFeatured = true;
+  const [items, total] = await Promise.all([
+    Review.find(filter)
+      .populate("product", "name slug images")
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Review.countDocuments(filter),
+  ]);
+  return { items, total, page, limit };
+};
+
+const moderateReview = async (id, { isHidden, isFeatured, reply }) => {
+  const set = {};
+  if (isHidden !== undefined) set.isHidden = isHidden;
+  if (isFeatured !== undefined) set.isFeatured = isFeatured;
+  if (reply !== undefined) {
+    set.reply = reply;
+    set.repliedAt = reply ? new Date() : null;
+  }
+  const review = await Review.findByIdAndUpdate(id, set, { new: true })
+    .populate("product", "name slug images")
+    .lean();
+  if (!review) throw httpError(404, "Review not found");
+  if (isHidden !== undefined && review.product) {
+    await refreshRating(review.product._id);
+  }
+  return review;
+};
+
+const deleteReview = async (id) => {
+  const review = await Review.findByIdAndDelete(id);
+  if (!review) throw httpError(404, "Review not found");
+  await refreshRating(review.product);
+};
+
+module.exports = {
+  listProductReviews,
+  listRecentReviews,
+  saveReview,
+  listAllReviews,
+  moderateReview,
+  deleteReview,
+};

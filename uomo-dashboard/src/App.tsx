@@ -1,116 +1,134 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router";
-import SignIn from "./pages/AuthPages/SignIn";
-import SignUp from "./pages/AuthPages/SignUp";
-import NotFound from "./pages/OtherPage/NotFound";
-import ProtectedRoute from "./components/auth/ProtectedRoute";
-import UserProfiles from "./pages/UserProfiles";
-import Videos from "./pages/UiElements/Videos";
-import Images from "./pages/UiElements/Images";
-import Alerts from "./pages/UiElements/Alerts";
-import Badges from "./pages/UiElements/Badges";
-import Avatars from "./pages/UiElements/Avatars";
-import Buttons from "./pages/UiElements/Buttons";
-import LineChart from "./pages/Charts/LineChart";
-import BarChart from "./pages/Charts/BarChart";
-import Calendar from "./pages/Calendar";
-import BasicTables from "./pages/Tables/BasicTables";
-import CategoriesPage from "./pages/Tables/CategoriesPage";
-import ProductsPage from "./pages/Tables/ProductsPage";
-import ProductManagePage from "./pages/Tables/ProductManagePage";
-import VariantsPage from "./pages/Tables/VariantsPage";
-import BrandsPage from "./pages/Tables/BrandsPage";
-import BannersPage from "./pages/Tables/BannersPage";
-import JournalsPage from "./pages/Tables/JournalsPage";
-import CollectionSectionsPage from "./pages/Tables/CollectionSectionsPage";
-import SpringCollectionsPage from "./pages/Tables/SpringCollectionsPage";
-import LimitedEditionsPage from "./pages/Tables/LimitedEditionsPage";
-import MerchantsPage from "./pages/Tables/MerchantsPage";
-import UsersPage from "./pages/Tables/UsersPage";
-import DeliveryChargesPage from "./pages/Tables/DeliveryChargesPage";
-import OrdersManagePage from "./pages/Tables/OrdersManagePage";
-import PartnerCompaniesPage from "./pages/Tables/PartnerCompaniesPage";
-import StoreLocationsPage from "./pages/Tables/StoreLocationsPage";
-import FormElements from "./pages/Forms/FormElements";
-import Blank from "./pages/Blank";
+import { lazy, type ComponentType } from "react";
+import {
+  createBrowserRouter,
+  isRouteErrorResponse,
+  RouterProvider,
+  useRouteError,
+} from "react-router";
+import { Button, ButtonLink, Empty } from "./components/ui";
 import AppLayout from "./layout/AppLayout";
-import { ScrollToTop } from "./components/common/ScrollToTop";
-import Home from "./pages/Dashboard/Home";
+import { canOpen, NAV } from "./layout/nav";
+import { useAuth } from "./lib/auth";
+import SignIn from "./pages/SignIn";
+
+type Loader = () => Promise<{ default: ComponentType }>;
+
+/** Every screen, with the menu entry whose permission it needs. */
+const PAGES: [path: string, load: Loader, nav?: string][] = [
+  ["/", () => import("./pages/Overview")],
+  ["/reports", () => import("./pages/Reports")],
+  ["/orders", () => import("./pages/Orders")],
+  ["/orders/:id", () => import("./pages/OrderDetail"), "/orders"],
+  ["/payments", () => import("./pages/Payments")],
+  ["/returns", () => import("./pages/Returns")],
+  ["/products", () => import("./pages/Products")],
+  ["/products/:id", () => import("./pages/ProductEditor"), "/products"],
+  ["/categories", () => import("./pages/Categories")],
+  ["/brands", () => import("./pages/Brands")],
+  ["/inventory", () => import("./pages/Inventory")],
+  ["/customers", () => import("./pages/Customers")],
+  ["/customers/:id", () => import("./pages/CustomerDetail"), "/customers"],
+  ["/merchants", () => import("./pages/Merchants")],
+  ["/reviews", () => import("./pages/Reviews")],
+  ["/messages", () => import("./pages/Messages")],
+  ["/coupons", () => import("./pages/Coupons")],
+  ["/subscribers", () => import("./pages/Subscribers")],
+  ["/website/home", () => import("./pages/website/Homepage")],
+  ["/website/pages", () => import("./pages/website/Pages")],
+  [
+    "/website/pages/:id",
+    () => import("./pages/website/PageEditor"),
+    "/website/pages",
+  ],
+  ["/website/journal", () => import("./pages/website/Journal")],
+  [
+    "/website/journal/:id",
+    () => import("./pages/website/JournalEditor"),
+    "/website/journal",
+  ],
+  ["/website/faq", () => import("./pages/website/Faq")],
+  ["/website/collections", () => import("./pages/website/Collections")],
+  ["/website/menus", () => import("./pages/website/Menus")],
+  ["/website/appearance", () => import("./pages/website/Appearance")],
+  ["/website/media", () => import("./pages/website/MediaLibrary")],
+  ["/website/partners", () => import("./pages/website/Partners")],
+  ["/website/stores", () => import("./pages/website/Stores")],
+  ["/calendar", () => import("./pages/Calendar")],
+  ["/settings", () => import("./pages/settings/Settings")],
+  ["/staff", () => import("./pages/settings/Staff")],
+  ["/activity", () => import("./pages/settings/Activity")],
+  ["/profile", () => import("./pages/settings/Profile")],
+];
+
+const NAV_ITEMS = new Map(
+  NAV.flatMap((group) => group.items).map((item) => [item.to, item]),
+);
+
+function guarded(load: Loader, nav: string) {
+  const Page = lazy(load);
+  const item = NAV_ITEMS.get(nav);
+  return function Guarded() {
+    const auth = useAuth();
+    return !item || canOpen(item, auth) ? (
+      <Page />
+    ) : (
+      <Empty
+        title="Your role does not include this"
+        action={<ButtonLink to="/">Go to the overview</ButtonLink>}
+      >
+        Ask an administrator if you need it.
+      </Empty>
+    );
+  };
+}
+
+function NotFound() {
+  return (
+    <Empty
+      title="This page does not exist"
+      action={<ButtonLink to="/">Go to the overview</ButtonLink>}
+    />
+  );
+}
+
+function RouteError() {
+  const error = useRouteError();
+  if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
+  return (
+    <div role="alert">
+      <Empty
+        title="This screen stopped working"
+        action={
+          <Button onClick={() => window.location.reload()}>Reload</Button>
+        }
+      >
+        Reload to try again. Anything you had already saved is safe.
+      </Empty>
+    </div>
+  );
+}
+
+const router = createBrowserRouter([
+  { path: "/signin", element: <SignIn />, errorElement: <RouteError /> },
+  {
+    path: "/signup",
+    lazy: async () => ({ Component: (await import("./pages/SignUp")).default }),
+    errorElement: <RouteError />,
+  },
+  {
+    element: <AppLayout />,
+    errorElement: <RouteError />,
+    children: [
+      ...PAGES.map(([path, load, nav]) => ({
+        path,
+        Component: guarded(load, nav || path),
+        errorElement: <RouteError />,
+      })),
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);
 
 export default function App() {
-  return (
-    <>
-      <Router>
-        <ScrollToTop />
-        <Routes>
-          {/* Dashboard Layout */}
-          <Route element={<ProtectedRoute />}>
-            <Route element={<AppLayout />}>
-              <Route index path="/" element={<Home />} />
-
-              {/* Others Page */}
-              <Route path="/profile" element={<UserProfiles />} />
-              <Route path="/calendar" element={<Calendar />} />
-              <Route path="/blank" element={<Blank />} />
-
-              {/* Forms */}
-              <Route path="/form-elements" element={<FormElements />} />
-
-              {/* Tables */}
-              <Route path="/basic-tables" element={<BasicTables />} />
-              <Route path="/categories" element={<CategoriesPage />} />
-              <Route path="/products" element={<ProductsPage />} />
-              <Route path="/products/manage" element={<ProductManagePage />} />
-              <Route path="/variants" element={<VariantsPage />} />
-              <Route path="/brands" element={<BrandsPage />} />
-              <Route path="/banners" element={<BannersPage />} />
-              <Route path="/journals" element={<JournalsPage />} />
-              <Route
-                path="/collection-sections"
-                element={<CollectionSectionsPage />}
-              />
-              <Route
-                path="/spring-collections"
-                element={<SpringCollectionsPage />}
-              />
-              <Route
-                path="/limited-editions"
-                element={<LimitedEditionsPage />}
-              />
-              <Route path="/merchants" element={<MerchantsPage />} />
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/orders-manage" element={<OrdersManagePage />} />
-              <Route
-                path="/delivery-charge-settings"
-                element={<DeliveryChargesPage />}
-              />
-              <Route
-                path="/partner-companies"
-                element={<PartnerCompaniesPage />}
-              />
-              <Route path="/store-locations" element={<StoreLocationsPage />} />
-
-              {/* Ui Elements */}
-              <Route path="/alerts" element={<Alerts />} />
-              <Route path="/avatars" element={<Avatars />} />
-              <Route path="/badge" element={<Badges />} />
-              <Route path="/buttons" element={<Buttons />} />
-              <Route path="/images" element={<Images />} />
-              <Route path="/videos" element={<Videos />} />
-
-              {/* Charts */}
-              <Route path="/line-chart" element={<LineChart />} />
-              <Route path="/bar-chart" element={<BarChart />} />
-            </Route>
-          </Route>
-
-          {/* Auth Layout */}
-          <Route path="/signin" element={<SignIn />} />
-          <Route path="/signup" element={<SignUp />} />
-
-          {/* Fallback Route */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Router>
-    </>
-  );
+  return <RouterProvider router={router} />;
 }

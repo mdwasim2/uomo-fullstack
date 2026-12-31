@@ -6,13 +6,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FaStar } from "react-icons/fa6";
 import { createReviewApi } from "@/api/apiInstans";
 import useProductReviews from "@/coustomHook/useProductReviews";
-import useAuthStore from "@/store/authSlice";
+import useHydrated from "@/coustomHook/useHydrated";
+import { errorMessage } from "@/api/axios";
+import Field from "@/component/common/Field";
+import { formatDate } from "@/lib/date";
+import useAuthStore, { selectIsLoggedIn } from "@/store/authSlice";
 import Stars from "./Stars";
 
 const ReviewForm = ({ productId, productName }) => {
-  const isLoggedIn = useAuthStore((state) =>
-    Boolean(state.accessToken && state.user),
-  );
+  const isLoggedIn = useAuthStore(selectIsLoggedIn);
+  const isHydrated = useHydrated();
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -29,7 +32,7 @@ const ReviewForm = ({ productId, productName }) => {
     },
   });
 
-  if (!isLoggedIn) {
+  if (!isHydrated || !isLoggedIn) {
     return (
       <p className="texts_14_regular text-head">
         <Link to="/login-register" className="underline">
@@ -51,18 +54,17 @@ const ReviewForm = ({ productId, productName }) => {
   const error =
     formError ||
     (mutation.isError &&
-      (mutation.error?.response?.data?.message ||
-        "Could not save your review. Please try again."));
+      errorMessage(mutation.error, "Your review could not be saved."));
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <h3 className="texts_18_medium text-head">Review “{productName}”</h3>
       <fieldset className="flex items-center gap-3">
         <legend className="float-left mr-3 texts_14_regular text-head">
-          Your rating *
+          Your rating
         </legend>
         {[1, 2, 3, 4, 5].map((star) => (
-          <label key={star} className="cursor-pointer">
+          <label key={star} className="relative cursor-pointer">
             <input
               type="radio"
               name="rating"
@@ -82,31 +84,21 @@ const ReviewForm = ({ productId, productName }) => {
           </label>
         ))}
       </fieldset>
-      <div className="textarea-container w-full">
-        <textarea
-          id="review-comment"
-          placeholder=" "
-          maxLength={2000}
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          className="textarea"
-        />
-        <label htmlFor="review-comment" className="textarea-label">
-          Your Review *
-        </label>
-      </div>
-      <button
-        type="submit"
-        disabled={mutation.isPending}
-        className="h-12 cursor-pointer bg-head px-10 texts_14_medium text-white disabled:opacity-50 lg:h-[60px] lg:w-[280px]"
-      >
-        {mutation.isPending ? "SAVING..." : "SUBMIT"}
+      <Field
+        as="textarea"
+        label="Your review"
+        maxLength={2000}
+        value={comment}
+        onChange={(event) => setComment(event.target.value)}
+      />
+      <button type="submit" disabled={mutation.isPending} className="btn">
+        {mutation.isPending ? "Saving" : "Submit review"}
       </button>
       <p role="status" className="texts_14_regular">
         {error ? (
           <span className="text-red">{error}</span>
         ) : mutation.isSuccess ? (
-          "Thanks, your review is live. Submitting again updates it."
+          "Thanks for your review. Sending another one replaces it."
         ) : null}
       </p>
     </form>
@@ -122,7 +114,7 @@ const ProductReviews = ({ product }) => {
     <div className="space-y-10">
       <div>
         <div className="flex items-center gap-3 pb-6">
-          <h4 className="texts_16_medium text-head">Reviews</h4>
+          <h2 className="texts_16_medium text-head">Reviews</h2>
           {data?.total > 0 && (
             <span className="flex items-center gap-2 texts_14_regular text-second">
               <Stars value={data.averageRating} /> {data.averageRating} from{" "}
@@ -131,7 +123,7 @@ const ProductReviews = ({ product }) => {
           )}
         </div>
         {isLoading && (
-          <p className="texts_14_regular text-second">Loading reviews...</p>
+          <p className="texts_14_regular text-second">Loading reviews</p>
         )}
         {isError && (
           <p className="texts_14_regular text-second">
@@ -161,13 +153,17 @@ const ProductReviews = ({ product }) => {
                 dateTime={review.createdAt}
                 className="texts_13_regular text-second"
               >
-                {new Date(review.createdAt).toLocaleDateString("en-US", {
-                  dateStyle: "long",
-                })}
+                {formatDate(review.createdAt)}
               </time>
               <p className="whitespace-pre-line pt-3 texts_14_regular text-head">
                 {review.comment}
               </p>
+              {review.reply && (
+                <div className="mt-4 border-l-2 border-head pl-4 texts_14_regular text-head">
+                  <p className="font-medium">Reply from the store</p>
+                  <p className="whitespace-pre-line">{review.reply}</p>
+                </div>
+              )}
             </li>
           ))}
         </ul>

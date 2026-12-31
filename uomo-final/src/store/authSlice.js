@@ -1,34 +1,24 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+const signedOut = { user: null, accessToken: null, refreshToken: null };
+
 const useAuthStore = create(
   persist(
-    (set, get) => ({
-      user: null,
-      accessToken: null,
-      refreshToken: null,
-
+    (set) => ({
+      ...signedOut,
       setAuth: ({ user, accessToken, refreshToken }) =>
         set({ user, accessToken, refreshToken }),
-
       setUser: (user) => set({ user }),
-
       setTokens: ({ accessToken, refreshToken }) =>
         set({ accessToken, refreshToken }),
-
-      clearAuth: () =>
-        set({ user: null, accessToken: null, refreshToken: null }),
-
-      // keep old clearUser for backward compat
-      clearUser: () =>
-        set({ user: null, accessToken: null, refreshToken: null }),
-
-      isLoggedIn: () => Boolean(get().accessToken && get().user),
+      clearAuth: () => set(signedOut),
     }),
-    {
-      name: "uomo-auth",
-    },
+    { name: "uomo-auth" },
   ),
 );
+
+export const selectIsLoggedIn = (state) =>
+  Boolean(state.accessToken && state.user);
 
 export default useAuthStore;

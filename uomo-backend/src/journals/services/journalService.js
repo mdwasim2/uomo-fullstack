@@ -1,4 +1,6 @@
 const Journal = require("../../models/journalModel");
+const { cleanHtml } = require("../../utils/html");
+const { contains } = require("../../utils/query");
 const { uploadImage, deleteImageByUrl } = require("../../utils/cloudinary");
 
 const buildSearchFilter = ({ isActive, category, search } = {}) => {
@@ -14,10 +16,10 @@ const buildSearchFilter = ({ isActive, category, search } = {}) => {
 
   if (search) {
     filter.$or = [
-      { title: { $regex: search, $options: "i" } },
-      { excerpt: { $regex: search, $options: "i" } },
-      { content: { $regex: search, $options: "i" } },
-      { category: { $regex: search, $options: "i" } },
+      { title: contains(search) },
+      { excerpt: contains(search) },
+      { content: contains(search) },
+      { category: contains(search) },
     ];
   }
 
@@ -42,6 +44,7 @@ const getJournalBySlug = async (slug) => Journal.findOne({ slug }).lean();
 
 const createJournal = async (payload) => {
   const data = { ...payload };
+  if (data.content !== undefined) data.content = cleanHtml(data.content);
 
   if (data.coverImage) {
     data.coverImage = await uploadImage(data.coverImage, "journals");
@@ -55,6 +58,7 @@ const updateJournal = async (id, payload) => {
   if (!existing) return null;
 
   const data = { ...payload };
+  if (data.content !== undefined) data.content = cleanHtml(data.content);
 
   if (
     data.coverImage &&

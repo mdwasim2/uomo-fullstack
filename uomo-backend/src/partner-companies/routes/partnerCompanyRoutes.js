@@ -1,26 +1,30 @@
 const express = require("express");
-const multer = require("multer");
 const {
   getPartnerCompanies,
   getAdminPartnerCompanies,
   createPartnerCompany,
   deletePartnerCompany,
 } = require("../controllers/partnerCompanyController");
-const { protect, admin } = require("../../middlewares/authMiddleware");
+const { protect, can } = require("../../middlewares/authMiddleware");
+const { imageUpload } = require("../../middlewares/upload");
 
 const router = express.Router();
-const uploadMiddleware = multer({ storage: multer.memoryStorage() });
 // partner api routes
 
 router.get("/", getPartnerCompanies);
-router.get("/admin/all", protect, admin, getAdminPartnerCompanies);
+router.get(
+  "/admin/all",
+  protect,
+  can("content.manage"),
+  getAdminPartnerCompanies,
+);
 router.post(
   "/",
   protect,
-  admin,
-  uploadMiddleware.single("logo"),
+  can("content.manage"),
+  imageUpload.single("logo"),
   createPartnerCompany,
 );
-router.delete("/:id", protect, admin, deletePartnerCompany);
+router.delete("/:id", protect, can("content.manage"), deletePartnerCompany);
 
 module.exports = router;

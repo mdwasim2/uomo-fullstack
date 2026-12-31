@@ -1,7 +1,7 @@
 import { ForgotPasswordForm } from "@/component/auth/PasswordForms";
 
 export const metadata = {
-  title: "Reset Password | Uomo",
+  title: "Reset password",
   robots: { index: false },
 };
 

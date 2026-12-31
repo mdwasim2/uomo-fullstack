@@ -9,7 +9,6 @@ export const { generateStaticParams, generateMetadata } = variantPage(
   "variant",
   "Home",
 );
-export const revalidate = 60;
 
 const Page = async ({ params }) => {
   const { variant } = await params;

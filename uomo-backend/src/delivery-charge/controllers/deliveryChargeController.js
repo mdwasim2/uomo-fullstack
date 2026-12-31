@@ -6,6 +6,7 @@ const getDeliveryCharge = asyncHandler(async (req, res) => {
     city: req.query.city,
     district: req.query.district,
     area: req.query.area,
+    subtotal: req.query.subtotal,
   });
 
   res.json(result);

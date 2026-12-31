@@ -1,7 +1,7 @@
-import CheckoutPage from "@/component/shopMain/shopPage/shopCheckout/ShopCheckout";
+import ShopCheckout from "@/component/shopMain/shopPage/shopCheckout/ShopCheckout";
 
-const Page = () => {
-  return <CheckoutPage />;
-};
+export const metadata = { title: "Checkout" };
+
+const Page = () => <ShopCheckout />;
 
 export default Page;

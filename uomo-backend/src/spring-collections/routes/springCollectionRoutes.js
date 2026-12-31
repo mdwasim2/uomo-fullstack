@@ -1,5 +1,4 @@
 const express = require("express");
-const multer = require("multer");
 const {
   getAllSpringCollections,
   getSpringCollection,
@@ -7,9 +6,9 @@ const {
   updateSpringCollection,
   deleteSpringCollection,
 } = require("../controllers/springCollectionController");
-const { protect, admin } = require("../../middlewares/authMiddleware");
+const { protect, can } = require("../../middlewares/authMiddleware");
+const { imageUpload } = require("../../middlewares/upload");
 
-const uploadMiddleware = multer({ storage: multer.memoryStorage() });
 const router = express.Router();
 
 router.get("/", getAllSpringCollections);
@@ -17,17 +16,17 @@ router.get("/:id", getSpringCollection);
 router.post(
   "/",
   protect,
-  admin,
-  uploadMiddleware.single("bgImage"),
+  can("content.manage"),
+  imageUpload.single("bgImage"),
   createSpringCollection,
 );
 router.put(
   "/:id",
   protect,
-  admin,
-  uploadMiddleware.single("bgImage"),
+  can("content.manage"),
+  imageUpload.single("bgImage"),
   updateSpringCollection,
 );
-router.delete("/:id", protect, admin, deleteSpringCollection);
+router.delete("/:id", protect, can("content.manage"), deleteSpringCollection);
 
 module.exports = router;

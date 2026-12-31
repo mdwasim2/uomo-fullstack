@@ -9,8 +9,13 @@ const HomeVariantView = ({ variant, data }) => {
 
   return (
     <div
-      className="mt-[72px] lg:mt-[85px]"
-      style={{ "--accent": config.accent, "--tint": config.bg }}
+      className="pb-12"
+      style={{
+        "--accent": config.accent,
+        "--tint": config.bg,
+        // The accent as text, readable on the tint
+        "--accent-text": `color-mix(in srgb, ${config.accent} ${config.hero.dark ? "45%, white" : "65%, black"})`,
+      }}
     >
       <Hero
         hero={config.hero}

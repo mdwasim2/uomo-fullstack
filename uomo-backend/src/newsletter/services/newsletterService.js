@@ -1,3 +1,5 @@
+const httpError = require("../../utils/httpError");
+const { contains } = require("../../utils/query");
 const NewsletterSubscriber = require("../../models/newsletterSubscriberModel");
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,6 +44,34 @@ const subscribe = async ({ email, source }) => {
   };
 };
 
+const listSubscribers = async ({ search }, { page, limit, skip, sort }) => {
+  const filter = search ? { email: contains(search) } : {};
+  const [items, total] = await Promise.all([
+    NewsletterSubscriber.find(filter).sort(sort).skip(skip).limit(limit).lean(),
+    NewsletterSubscriber.countDocuments(filter),
+  ]);
+  return { items, total, page, limit };
+};
+
+const setSubscriberActive = async (id, isActive) => {
+  const item = await NewsletterSubscriber.findByIdAndUpdate(
+    id,
+    { isActive },
+    { new: true },
+  ).lean();
+  if (!item) throw httpError(404, "Subscriber not found");
+  return item;
+};
+
+const deleteSubscriber = async (id) => {
+  if (!(await NewsletterSubscriber.findByIdAndDelete(id))) {
+    throw httpError(404, "Subscriber not found");
+  }
+};
+
 module.exports = {
+  listSubscribers,
+  setSubscriberActive,
+  deleteSubscriber,
   subscribe,
 };

@@ -54,20 +54,24 @@ const requestPasswordReset = async (email) => {
 };
 
 const resetPassword = async (token, password) => {
-  if (typeof password !== "string" || password.length < 6) {
-    throw httpError(400, "Password must be at least 6 characters");
+  if (typeof password !== "string" || password.length < 8) {
+    throw httpError(400, "Password must be at least 8 characters");
   }
 
   const hashedPassword = await bcrypt.hash(password, 12);
-  // Clearing refreshToken signs the account out of other sessions
+  // Clearing sessions signs the account out of other sessions
   const user = await User.findOneAndUpdate(
     {
       passwordResetToken: hashToken(String(token || "")),
       passwordResetExpires: { $gt: new Date() },
     },
     {
-      $set: { password: hashedPassword, refreshToken: null },
-      $unset: { passwordResetToken: 1, passwordResetExpires: 1 },
+      $set: { password: hashedPassword, sessions: [] },
+      $unset: {
+        refreshToken: 1,
+        passwordResetToken: 1,
+        passwordResetExpires: 1,
+      },
     },
   );
 

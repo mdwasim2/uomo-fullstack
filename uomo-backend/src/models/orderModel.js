@@ -7,6 +7,7 @@ const orderItemSchema = new mongoose.Schema({
     required: true,
   },
   productName: { type: String, default: "" },
+  image: { type: String, default: "" },
   variantId: { type: String, default: "" },
   color: { type: String, default: "" },
   size: { type: String, default: "" },
@@ -52,20 +53,66 @@ const orderSchema = new mongoose.Schema(
       phone: { type: String, default: "" },
     },
     items: [orderItemSchema],
+    subtotal: { type: Number, default: 0, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    couponCode: { type: String, default: "" },
     total: { type: Number, required: true, min: 0 },
+    // "paid" is kept for orders placed before "processing" existed
     status: {
       type: String,
-      enum: ["pending", "paid", "shipped", "delivered", "cancelled"],
+      enum: [
+        "pending",
+        "paid",
+        "processing",
+        "shipped",
+        "delivered",
+        "cancelled",
+        "returned",
+      ],
       default: "pending",
     },
+    // Set once stock has been taken, so older orders are never restocked
+    stockReserved: { type: Boolean, default: false },
+    courier: { type: String, trim: true, default: "" },
+    trackingNumber: { type: String, trim: true, default: "" },
+    trackingUrl: { type: String, trim: true, default: "" },
+    paymentReference: { type: String, trim: true, default: "" },
+    paidAt: { type: Date },
+    refundedAmount: { type: Number, default: 0, min: 0 },
+    // Staff only
+    internalNotes: [
+      {
+        text: { type: String, required: true, trim: true },
+        userName: { type: String, default: "" },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    timeline: [
+      {
+        _id: false,
+        event: { type: String, required: true },
+        userName: { type: String, default: "" },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "failed", "refunded"],
+      enum: ["pending", "paid", "failed", "partially_refunded", "refunded"],
       default: "pending",
     },
     paymentMethod: {
       type: String,
-      enum: ["bank", "check", "cod", "paypal", "card", "other"],
+      enum: [
+        "bank",
+        "check",
+        "cod",
+        "paypal",
+        "card",
+        "sslcommerz",
+        "bkash",
+        "nagad",
+        "other",
+      ],
       default: "cod",
     },
     orderNotes: { type: String, default: "" },
@@ -91,5 +138,11 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ "items.product": 1 });
+orderSchema.index({ "billingAddress.email": 1 });
 
 module.exports = mongoose.model("Order", orderSchema);

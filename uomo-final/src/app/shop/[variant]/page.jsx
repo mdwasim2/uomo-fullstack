@@ -1,5 +1,6 @@
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { fetchProducts } from "@/api/serverFetch";
 import { shopVariants } from "@/helper/layoutVariants";
 import { variantPage } from "@/lib/variantPage";
 import ShopVariantView from "@/views/ShopVariantView";
@@ -15,7 +16,10 @@ const Page = async ({ params }) => {
   if (!shopVariants[variant]) notFound();
   return (
     <Suspense>
-      <ShopVariantView config={shopVariants[variant]} />
+      <ShopVariantView
+        config={shopVariants[variant]}
+        initialProducts={await fetchProducts({ limit: 24 })}
+      />
     </Suspense>
   );
 };

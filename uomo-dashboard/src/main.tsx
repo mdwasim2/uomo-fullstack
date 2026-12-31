@@ -1,23 +1,34 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
+import "@fontsource-variable/jost";
 import "./index.css";
-import "swiper/swiper-bundle.css";
-import "flatpickr/dist/flatpickr.css";
-import App from "./App.tsx";
-import { AppWrapper } from "./components/common/PageMeta.tsx";
-import { ThemeProvider } from "./context/ThemeContext.tsx";
+import App from "./App";
+import { ConfirmProvider } from "./components/Dialog";
+import { Toaster } from "./components/toast";
+import { AuthProvider } from "./lib/auth";
 
-// Initialize axios interceptors for auto token refresh
-import "./utils/api";
-
-console.log("🚀 App initializing - Axios interceptors active");
+const client = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000,
+      // Asking again does not change "not found" or "not allowed"
+      retry: (count, error) =>
+        count < 2 && ((error as AxiosError).response?.status ?? 500) >= 500,
+    },
+  },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider>
-      <AppWrapper>
-        <App />
-      </AppWrapper>
-    </ThemeProvider>
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <ConfirmProvider>
+          <App />
+          <Toaster />
+        </ConfirmProvider>
+      </AuthProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );

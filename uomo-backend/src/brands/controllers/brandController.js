@@ -34,7 +34,11 @@ const getBrand = asyncHandler(async (req, res) => {
 });
 
 const createBrand = asyncHandler(async (req, res) => {
-  const existing = await brandService.getBrandByName(req.body.name);
+  if (typeof req.body.name !== "string" || !req.body.name.trim()) {
+    res.status(400);
+    throw new Error("Enter a brand name");
+  }
+  const existing = await brandService.getBrandByName(req.body.name.trim());
   if (existing) {
     res.status(400);
     throw new Error("Brand already exists");
@@ -43,8 +47,8 @@ const createBrand = asyncHandler(async (req, res) => {
   const brandData = {
     name: req.body.name.trim(),
     merchant: req.user.id,
-    status: req.user.role === "admin" ? "approved" : "pending",
-    isActive: req.user.role === "admin",
+    status: req.user.role === "merchant" ? "pending" : "approved",
+    isActive: req.user.role !== "merchant",
   };
 
   const brand = await brandService.createBrand(brandData);
@@ -59,15 +63,15 @@ const updateBrand = asyncHandler(async (req, res) => {
   }
 
   if (
-    req.user.role !== "admin" &&
-    brand.merchant.toString() !== req.user._id.toString()
+    req.user.role === "merchant" &&
+    brand.merchant.toString() !== req.user.id.toString()
   ) {
     res.status(403);
     throw new Error("Not authorized to update this brand");
   }
 
   const updated = await brandService.updateBrand(req.params.id, {
-    name: req.body.name || brand.name,
+    name: String(req.body.name || "").trim() || brand.name,
   });
   res.json(updated);
 });
@@ -80,8 +84,8 @@ const deleteBrand = asyncHandler(async (req, res) => {
   }
 
   if (
-    req.user.role !== "admin" &&
-    brand.merchant.toString() !== req.user._id.toString()
+    req.user.role === "merchant" &&
+    brand.merchant.toString() !== req.user.id.toString()
   ) {
     res.status(403);
     throw new Error("Not authorized to delete this brand");
@@ -142,7 +146,7 @@ const getPendingBrands = asyncHandler(async (req, res) => {
 
 const getMerchantBrands = asyncHandler(async (req, res) => {
   const result = await brandService.listBrands(
-    { merchant: req.user._id },
+    { merchant: req.user.id },
     {
       page: Number(req.query.page) || 1,
       limit: Number(req.query.limit) || 100,

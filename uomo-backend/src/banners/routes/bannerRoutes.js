@@ -1,5 +1,4 @@
 const express = require("express");
-const multer = require("multer");
 const {
   getAllBanners,
   getBanner,
@@ -7,9 +6,9 @@ const {
   updateBanner,
   deleteBanner,
 } = require("../controllers/bannerController");
-const { protect, admin } = require("../../middlewares/authMiddleware");
+const { protect, can } = require("../../middlewares/authMiddleware");
+const { imageUpload } = require("../../middlewares/upload");
 
-const uploadMiddleware = multer({ storage: multer.memoryStorage() });
 const router = express.Router();
 
 router.get("/", getAllBanners);
@@ -17,17 +16,17 @@ router.get("/:id", getBanner);
 router.post(
   "/",
   protect,
-  admin,
-  uploadMiddleware.single("bgImage"),
+  can("content.manage"),
+  imageUpload.single("bgImage"),
   createBanner,
 );
 router.put(
   "/:id",
   protect,
-  admin,
-  uploadMiddleware.single("bgImage"),
+  can("content.manage"),
+  imageUpload.single("bgImage"),
   updateBanner,
 );
-router.delete("/:id", protect, admin, deleteBanner);
+router.delete("/:id", protect, can("content.manage"), deleteBanner);
 
 module.exports = router;

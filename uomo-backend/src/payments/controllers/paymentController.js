@@ -1,185 +1,107 @@
 const asyncHandler = require("express-async-handler");
-const axios = require("axios");
-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
-const cartService = require("../../cart/services/cartService");
+const sslcommerz = require("../services/sslcommerzService");
 const orderService = require("../../orders/services/orderService");
+const Order = require("../../models/orderModel");
+const httpError = require("../../utils/httpError");
+const { parseListOptions, parseDateRange } = require("../../utils/query");
 
-const sslBaseUrl =
-  process.env.SSLCOMMERZ_SANDBOX === "false"
-    ? "https://securepay.sslcommerz.com"
-    : "https://sandbox.sslcommerz.com";
+const storefront = () =>
+  (process.env.STOREFRONT_URL || "http://localhost:3000").replace(/\/$/, "");
 
-const buildAddressFromString = (shippingAddress = "") => ({
-  firstName: "",
-  lastName: "",
-  company: "",
-  country: "",
-  streetAddress: String(shippingAddress || ""),
-  streetAddress2: "",
-  city: "",
-  province: "",
-  postcode: "",
-  phone: "",
-  email: "",
-  formatted: String(shippingAddress || ""),
+/** The order's owner, or a guest who knows the id and the phone on it. */
+const findPayableOrder = async (req) => {
+  const order = await orderService.getOrderById(String(req.body.orderId || ""));
+  const isOwner =
+    order?.user && String(order.user._id) === String(req.user?.id);
+  const isGuest =
+    order &&
+    !order.user &&
+    String(req.body.phone || "") === order.billingAddress.phone;
+  if (!isOwner && !isGuest) throw httpError(404, "Order not found");
+  if (order.paymentStatus === "paid") {
+    throw httpError(400, "This order is already paid");
+  }
+  if (order.status === "cancelled") {
+    throw httpError(400, "This order was cancelled");
+  }
+  return order;
+};
+
+const startSslCommerz = asyncHandler(async (req, res) => {
+  const order = await findPayableOrder(req);
+  res.status(201).json({ gatewayUrl: await sslcommerz.createSession(order) });
 });
 
-const createCheckoutSession = asyncHandler(async (req, res) => {
-  const { items, shippingAddress, paymentMethodType = "card" } = req.body;
-
-  if (!items || !items.length || !shippingAddress) {
-    res.status(400);
-    throw new Error("items and shippingAddress are required");
-  }
-
-  const total = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
-
-  const paymentIntent = await stripe.paymentIntents.create({
-    amount: Math.round(total * 100),
-    currency: process.env.CURRENCY || "usd",
-    payment_method_types: [paymentMethodType],
-    metadata: {
-      userId: req.user.id,
-      orderItems: JSON.stringify(items),
-    },
+/** The customer's browser returns here from the payment page. */
+const returnFromSslCommerz = (outcome) =>
+  asyncHandler(async (req, res) => {
+    let result = outcome;
+    if (outcome === "success") {
+      const order = await sslcommerz
+        .confirmPayment(req.body.val_id)
+        .catch((error) => {
+          console.error("SSLCommerz validation failed:", error.message);
+          return null;
+        });
+      result = order ? "success" : "pending";
+    }
+    res.redirect(303, `${storefront()}/cart/order-recived?payment=${result}`);
   });
 
-  res.status(201).json({ clientSecret: paymentIntent.client_secret });
+const sslCommerzIpn = asyncHandler(async (req, res) => {
+  await sslcommerz.confirmPayment(req.body.val_id);
+  res.json({ message: "Received" });
 });
 
-const confirmOrder = asyncHandler(async (req, res) => {
-  const { paymentIntentId, items, shippingAddress } = req.body;
-
-  if (!paymentIntentId || !items?.length || !shippingAddress) {
-    res.status(400);
-    throw new Error("paymentIntentId, items and shippingAddress are required");
-  }
-
-  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
-
-  if (paymentIntent.status !== "succeeded") {
-    res.status(400);
-    throw new Error("Payment not completed");
-  }
-
-  const order = await orderService.createOrder({
-    user: req.user.id,
-    items,
-    total: paymentIntent.amount / 100,
-    billingAddress: buildAddressFromString(shippingAddress),
-    shippingAddressDetails: buildAddressFromString(shippingAddress),
-    shipToDifferentAddress: false,
-    shippingAddress,
-    status: "paid",
-  });
-
-  await cartService.clearCart(req.user.id);
-
-  res.status(201).json(order);
-});
-
-const createSslCommerzSession = asyncHandler(async (req, res) => {
-  const { items, shippingAddress, customer } = req.body;
-
-  if (!items || !items.length || !shippingAddress || !customer) {
-    res.status(400);
-    throw new Error("items, shippingAddress and customer are required");
-  }
-
-  const total = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
-
-  const order = await orderService.createOrder({
-    user: req.user.id,
-    items,
-    total,
-    billingAddress: buildAddressFromString(shippingAddress),
-    shippingAddressDetails: buildAddressFromString(shippingAddress),
-    shipToDifferentAddress: false,
-    shippingAddress,
-    status: "pending",
-  });
-
-  const payload = {
-    store_id: process.env.SSLCOMMERZ_STORE_ID,
-    store_passwd: process.env.SSLCOMMERZ_STORE_PASSWORD,
-    total_amount: total,
-    currency: process.env.CURRENCY || "USD",
-    tran_id: order._id.toString(),
-    success_url:
-      process.env.SSLCOMMERZ_SUCCESS_URL ||
-      "http://localhost:5000/api/payments/sslcommerz/success",
-    fail_url:
-      process.env.SSLCOMMERZ_FAIL_URL ||
-      "http://localhost:5000/api/payments/sslcommerz/fail",
-    cancel_url:
-      process.env.SSLCOMMERZ_CANCEL_URL ||
-      "http://localhost:5000/api/payments/sslcommerz/cancel",
-    ipn_url:
-      process.env.SSLCOMMERZ_IPN_URL ||
-      "http://localhost:5000/api/payments/sslcommerz/ipn",
-    product_name: process.env.SSLCOMMERZ_PRODUCT_NAME || "Order Payment",
-    product_category: process.env.SSLCOMMERZ_PRODUCT_CATEGORY || "Ecommerce",
-    product_profile: process.env.SSLCOMMERZ_PRODUCT_PROFILE || "general",
-    cus_name: customer.name,
-    cus_email: customer.email,
-    cus_add1: customer.address || shippingAddress,
-    cus_city: customer.city || "",
-    cus_country: customer.country || "",
-    cus_phone: customer.phone || "",
-    value_a: req.user.id,
-  };
-
-  const response = await axios.post(
-    `${sslBaseUrl}/gwprocess/v4/api.php`,
-    payload,
-  );
-
-  if (response.data && response.data.GatewayPageURL) {
-    res
-      .status(201)
-      .json({ gatewayUrl: response.data.GatewayPageURL, orderId: order._id });
-  } else {
-    res.status(500);
-    throw new Error("SSLCommerz session creation failed");
-  }
-});
-
-const verifySslCommerz = asyncHandler(async (req, res) => {
-  const { val_id, tran_id } = req.body;
-
-  if (!val_id || !tran_id) {
-    res.status(400);
-    throw new Error("val_id and tran_id are required");
-  }
-
-  const url = `${sslBaseUrl}/validator/api/merchantTransIDvalidationAPI.php?tran_id=${encodeURIComponent(
-    tran_id,
-  )}&store_id=${process.env.SSLCOMMERZ_STORE_ID}&store_passwd=${process.env.SSLCOMMERZ_STORE_PASSWORD}`;
-
-  const result = await axios.get(url);
-
-  if (result.data && result.data.status === "VALID") {
-    await orderService.updateOrder(tran_id, { status: "paid" });
-    await cartService.clearCart(req.user.id);
-    res.json({
-      message: "Payment verified and order updated",
-      data: result.data,
-    });
-  } else {
-    res.status(400);
-    throw new Error("SSLCommerz payment validation failed");
-  }
+/** Payments page in the dashboard: totals by state, and the orders behind them. */
+const listPayments = asyncHandler(async (req, res) => {
+  const range = parseDateRange(req.query);
+  const base = range ? { createdAt: range } : {};
+  const [result, totals] = await Promise.all([
+    orderService.listOrders(
+      orderService.buildFilter({ ...req.query, range }),
+      parseListOptions(req.query),
+    ),
+    Order.aggregate([
+      { $match: { ...base, status: { $ne: "cancelled" } } },
+      {
+        $group: {
+          _id: null,
+          received: {
+            $sum: {
+              $cond: [
+                {
+                  $in: [
+                    "$paymentStatus",
+                    ["paid", "partially_refunded", "refunded"],
+                  ],
+                },
+                "$total",
+                0,
+              ],
+            },
+          },
+          outstanding: {
+            $sum: {
+              $cond: [
+                { $in: ["$paymentStatus", ["pending", "failed"]] },
+                "$total",
+                0,
+              ],
+            },
+          },
+          refunded: { $sum: { $ifNull: ["$refundedAmount", 0] } },
+        },
+      },
+    ]),
+  ]);
+  const { received = 0, outstanding = 0, refunded = 0 } = totals[0] || {};
+  res.json({ ...result, totals: { received, outstanding, refunded } });
 });
 
 module.exports = {
-  createCheckoutSession,
-  confirmOrder,
-  createSslCommerzSession,
-  verifySslCommerz,
+  startSslCommerz,
+  returnFromSslCommerz,
+  sslCommerzIpn,
+  listPayments,
 };

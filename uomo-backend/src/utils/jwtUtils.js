@@ -1,36 +1,32 @@
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
+const { getJwtSecret } = require("./env");
 
-const generateAccessToken = (userId) => {
-  return jwt.sign(
-    { id: userId },
-    process.env.JWT_ACCESS_SECRET || "access_secret",
-    {
-      expiresIn: "15m", // 15 minutes
-    },
-  );
-};
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-const generateRefreshToken = (userId) => {
-  return jwt.sign(
-    { id: userId },
-    process.env.JWT_REFRESH_SECRET || "refresh_secret",
-    {
-      expiresIn: "7d", // Long-lived
-    },
-  );
-};
+const generateAccessToken = (userId) =>
+  jwt.sign({ id: userId }, getJwtSecret("access"), { expiresIn: "15m" });
 
-const verifyAccessToken = (token) => {
-  return jwt.verify(token, process.env.JWT_ACCESS_SECRET || "access_secret");
-};
+// jti keeps two tokens issued in the same second distinct
+const generateRefreshToken = (userId) =>
+  jwt.sign({ id: userId, jti: crypto.randomUUID() }, getJwtSecret("refresh"), {
+    expiresIn: "7d",
+  });
 
-const verifyRefreshToken = (token) => {
-  return jwt.verify(token, process.env.JWT_REFRESH_SECRET || "refresh_secret");
-};
+const verifyAccessToken = (token) =>
+  jwt.verify(token, getJwtSecret("access"), { algorithms: ["HS256"] });
+
+const verifyRefreshToken = (token) =>
+  jwt.verify(token, getJwtSecret("refresh"), { algorithms: ["HS256"] });
+
+const hashToken = (token) =>
+  crypto.createHash("sha256").update(String(token)).digest("hex");
 
 module.exports = {
+  REFRESH_TTL_MS,
   generateAccessToken,
   generateRefreshToken,
   verifyAccessToken,
   verifyRefreshToken,
+  hashToken,
 };

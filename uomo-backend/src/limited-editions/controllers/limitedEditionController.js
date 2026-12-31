@@ -1,12 +1,13 @@
 const asyncHandler = require("express-async-handler");
+const { parseListOptions } = require("../../utils/query");
 const limitedEditionService = require("../services/limitedEditionService");
 
 const getAllLimitedEditions = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 50,
-    sort: req.query.sort || "order",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 50,
+    maxLimit: 1000,
+    sort: "order",
+  });
   const filter = {};
 
   if (req.query.isActive !== undefined) {

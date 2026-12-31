@@ -1,12 +1,13 @@
 const asyncHandler = require("express-async-handler");
+const { parseListOptions } = require("../../utils/query");
 const collectionSectionService = require("../services/collectionSectionService");
 
 const getAllCollectionSections = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "displayOrder",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "displayOrder",
+  });
   const filter = {};
 
   if (req.query.isActive !== undefined) {

@@ -1,17 +1,17 @@
-import { fetchBanners } from "@/api/serverFetch";
+import { fetchHome } from "@/api/serverFetch";
 import Images from "@/component/common/Images";
 import ComingSoon from "@/component/comingSoon/ComingSoon";
 
 export const metadata = {
-  title: "Coming Soon | Uomo",
+  title: "Coming soon",
   description: "Something new is on the way. Join the list to hear first.",
 };
 
 const Page = async () => {
-  const banners = await fetchBanners();
-  const image = Array.isArray(banners) ? banners[0]?.bgImage : "";
+  const hero = (await fetchHome()).find(({ type }) => type === "hero");
+  const image = hero?.settings?.slides?.[0]?.image;
   return (
-    <section className="relative mt-[72px] flex min-h-[calc(100vh-85px)] items-center justify-center overflow-hidden bg-[#f1ece6] px-5 lg:mt-[85px]">
+    <section className="relative flex min-h-[calc(100vh-85px)] items-center justify-center overflow-hidden bg-[#f1ece6] px-5">
       <Images
         imgSrc={image}
         priority

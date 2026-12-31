@@ -7,19 +7,21 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
-import { getRecentReviewsApi, subscribeNewsletterApi } from "@/api/apiInstans";
+import { getRecentReviewsApi } from "@/api/apiInstans";
 import Container from "@/component/common/Container";
 import Images from "@/component/common/Images";
+import NewsletterForm from "@/component/common/NewsletterForm";
 import Product from "@/component/common/Product";
-import Countdown from "@/component/layouts/home/Countdown";
-import Support from "@/component/layouts/home/Support";
+import HomeDeal from "@/component/layouts/home/Deal";
 import Stars from "@/component/reviews/Stars";
 import { formatBDT } from "@/lib/money";
-import { categoryPath, productPath } from "./Heroes";
+import { isSoldOut, productPath } from "@/lib/product";
+import { useSettings } from "@/lib/settingsContext";
+import { categoryPath } from "./Heroes";
 
 const Section = ({ title, children, className = "", dark, tint }) => (
   <section
-    className={`py-10 lg:py-14 ${dark ? "bg-[#1b1b1b] text-white [&_.text-head]:text-white" : "text-head"} ${tint ? "bg-[var(--tint)]" : ""} ${className}`}
+    className={`py-10 lg:py-14 ${dark ? "bg-[#1b1b1b] text-white [&_.text-head]:text-white [&_.text-red]:text-[#ff7a86] [&_.text-second]:text-[#b5b5b5]" : "text-head"} ${tint ? "bg-[var(--tint)]" : ""} ${className}`}
   >
     <Container>
       {title && (
@@ -32,17 +34,7 @@ const Section = ({ title, children, className = "", dark, tint }) => (
   </section>
 );
 
-const Card = ({ product }) => (
-  <Product
-    imgSrc={product.thumbnail}
-    imgAlt={product.title}
-    catagory={product.category}
-    itemName={product.title}
-    itemPrice={product.price}
-    id={product.id}
-    product={product}
-  />
-);
+const Card = ({ product }) => <Product product={product} />;
 
 const pickProducts = (data, source) => {
   if (source === "top") {
@@ -138,7 +130,7 @@ const Categories = ({ data, title, shape, tint }) => {
                 imgSrc={item.image}
                 imgAlt=""
                 sizes="300px"
-                className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                className="h-full w-full object-cover object-top"
               />
             </span>
             <span className="block pt-4 texts_16_medium">{item.title}</span>
@@ -158,7 +150,7 @@ const Tile = ({ to, image, label, note, className = "" }) => (
       imgSrc={image}
       imgAlt=""
       sizes="(min-width: 768px) 50vw, 100vw"
-      className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+      className="absolute inset-0 h-full w-full object-cover object-top"
     />
     <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
     <span className="absolute inset-x-6 bottom-6 text-white">
@@ -200,7 +192,9 @@ const Banners = ({ data, count, tall }) => {
           <Tile
             key={key}
             {...tile}
-            className={tall ? "h-[420px] lg:h-[600px]" : "h-[280px] lg:h-[360px]"}
+            className={
+              tall ? "h-[420px] lg:h-[600px]" : "h-[280px] lg:h-[360px]"
+            }
           />
         ))}
       </div>
@@ -302,7 +296,7 @@ const Lookbook = ({ data }) => {
   const current = products[active];
   if (!current) return null;
   return (
-    <Section title="Shop the Look">
+    <Section title="Shop the look">
       <div className="grid items-center gap-8 bg-[var(--tint)] lg:grid-cols-2">
         <Link
           to={productPath(current)}
@@ -322,10 +316,10 @@ const Lookbook = ({ data }) => {
                 type="button"
                 aria-pressed={index === active}
                 onClick={() => setActive(index)}
-                className={`flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left transition-opacity ${index === active ? "" : "opacity-50 hover:opacity-100"}`}
+                className={`flex w-full items-center justify-between gap-4 py-5 text-left underline-offset-8 hover:underline ${index === active ? "underline" : ""}`}
               >
                 <span className="texts_18_medium">{product.title}</span>
-                <span className="shrink-0 texts_16_medium text-[var(--accent)]">
+                <span className="shrink-0 texts_16_medium text-[var(--accent-text)]">
                   {formatBDT(product.price)}
                 </span>
               </button>
@@ -348,7 +342,7 @@ const Lookbook = ({ data }) => {
 const BlogStrip = ({ data }) => {
   if (!data.journals.length) return null;
   return (
-    <Section title="From the Journal">
+    <Section title="From the journal">
       <div className="grid gap-7.5 md:grid-cols-3">
         {data.journals.slice(0, 3).map((item) => (
           <Link key={item._id} to={`/journal/${item.slug}`} className="group">
@@ -357,7 +351,7 @@ const BlogStrip = ({ data }) => {
                 imgSrc={item.coverImage}
                 imgAlt=""
                 sizes="(min-width: 768px) 33vw, 100vw"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                className="h-full w-full object-cover"
               />
             </span>
             <span className="block pt-4 texts_14_regular text-second">
@@ -407,7 +401,7 @@ const Gallery = ({ data }) => {
               imgSrc={product.images[1] || product.thumbnail}
               imgAlt=""
               sizes="(min-width: 1024px) 16vw, 33vw"
-              className="h-full w-full object-cover object-top transition-transform duration-500 hover:scale-110"
+              className="h-full w-full object-cover object-top"
             />
           </Link>
         ))}
@@ -416,91 +410,47 @@ const Gallery = ({ data }) => {
   );
 };
 
-const services = [
-  ["Fast delivery", "Inside and outside Dhaka"],
-  ["Customer support", "We are here to help"],
-  ["Easy returns", "See our terms for details"],
-];
+// Only what the store's own settings say
+const Services = ({ strip }) => {
+  const { delivery, checkout } = useSettings();
+  const services = [
+    delivery.freeShippingThreshold > 0 && [
+      "Free delivery",
+      `On orders over ${formatBDT(delivery.freeShippingThreshold)}`,
+    ],
+    checkout.payments.some(({ key, enabled }) => key === "cod" && enabled) && [
+      "Cash on delivery",
+      "Pay when your order arrives",
+    ],
+    checkout.returnsEnabled && [
+      "Returns",
+      `Within ${checkout.returnWindowDays} days of delivery`,
+    ],
+  ].filter(Boolean);
+  if (!services.length) return null;
 
-const Services = ({ strip }) =>
-  strip ? (
-    <div className="bg-[var(--tint)] text-head">
-      <Container className="grid gap-4 py-6 text-center sm:grid-cols-3">
+  return (
+    <div className={`text-head ${strip ? "bg-[var(--tint)] py-6" : "py-14"}`}>
+      <Container className="flex flex-wrap justify-around gap-6 text-center">
         {services.map(([title, text]) => (
           <p key={title}>
-            <span className="block texts_16_medium">{title}</span>
+            <span className="block texts_18_medium">{title}</span>
             <span className="texts_14_regular text-second">{text}</span>
           </p>
         ))}
       </Container>
     </div>
-  ) : (
-    <Support />
-  );
-
-export const NewsletterForm = ({ source }) => {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState({ state: "idle", message: "" });
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setStatus({ state: "sending", message: "" });
-    try {
-      const result = await subscribeNewsletterApi({
-        email: email.trim(),
-        source,
-      });
-      setEmail("");
-      setStatus({
-        state: "done",
-        message: result?.message || "Thanks for subscribing.",
-      });
-    } catch (error) {
-      setStatus({
-        state: "error",
-        message:
-          error?.response?.data?.message ||
-          "Could not subscribe you. Please try again.",
-      });
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[520px]">
-      <div className="flex border-2 border-head bg-white">
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          aria-label="Email address"
-          placeholder="Your email address"
-          className="min-w-0 flex-1 px-4 py-4 texts_14_regular text-head outline-none"
-        />
-        <button
-          type="submit"
-          disabled={status.state === "sending"}
-          className="cursor-pointer px-6 texts_14_medium text-head disabled:opacity-50"
-        >
-          JOIN
-        </button>
-      </div>
-      <p
-        role="status"
-        className={`min-h-6 pt-2 texts_14_regular ${status.state === "error" ? "text-red" : ""}`}
-      >
-        {status.message}
-      </p>
-    </form>
   );
 };
 
 const Newsletter = () => (
-  <Section title="Stay in the Loop" tint>
+  <Section title="New arrivals and offers" tint>
     <p className="pb-6 text-center texts_16_regular text-second">
-      New arrivals and offers, sent to your inbox.
+      Sent to your inbox.
     </p>
-    <NewsletterForm source="home-section" />
+    <div className="mx-auto max-w-[520px]">
+      <NewsletterForm source="home-section" />
+    </div>
   </Section>
 );
 
@@ -513,7 +463,7 @@ const Reviews = () => {
   });
   if (!data.length) return null;
   return (
-    <Section title="What Customers Say" tint>
+    <Section title="What customers say" tint>
       <div className="grid gap-6 md:grid-cols-3">
         {data.slice(0, 3).map((review) => (
           <figure key={review._id} className="bg-white p-7">
@@ -572,10 +522,7 @@ const ProductStory = ({ data }) => {
               ["Brand", product.brand],
               ["Category", product.category],
               ["Price", formatBDT(product.price)],
-              [
-                "Availability",
-                product.stock > 0 ? "In stock" : "Out of stock",
-              ],
+              ["Availability", isSoldOut(product) ? "Sold out" : "In stock"],
             ]
               .filter(([, value]) => value)
               .map(([label, value]) => (
@@ -591,7 +538,21 @@ const ProductStory = ({ data }) => {
   );
 };
 
-const Deal = ({ data }) => <Countdown initialData={data.springCollections} />;
+// The promotion set up for the older home layouts
+const Deal = ({ data: { deal } }) =>
+  deal && (
+    <HomeDeal
+      settings={{
+        image: deal.bgImage,
+        eyebrow: deal.label,
+        title: deal.title,
+        subtitle: deal.subtitle,
+        endsAt: deal.countdownEndDate,
+        buttonLabel: deal.buttonText || "Shop now",
+        buttonUrl: deal.buttonLink || "/shop",
+      }}
+    />
+  );
 
 const sections = {
   carousel: Carousel,

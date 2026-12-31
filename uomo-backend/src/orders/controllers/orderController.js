@@ -1,5 +1,16 @@
 const asyncHandler = require("express-async-handler");
 const orderService = require("../services/orderService");
+const { quoteOrder } = require("../services/pricingService");
+const settingsService = require("../../cms/services/settingsService");
+const cartService = require("../../cart/services/cartService");
+const httpError = require("../../utils/httpError");
+const { hasPermission } = require("../../utils/permissions");
+const {
+  parseListOptions,
+  parseDateRange,
+  assertObjectId,
+} = require("../../utils/query");
+const { toCsv, sendCsv } = require("../../utils/csv");
 
 const normalizeAddress = (value = {}) => {
   const safe = value || {};
@@ -40,36 +51,79 @@ const hasRequiredAddressFields = (address = {}) => {
 };
 
 const listOrders = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
-  const filter = {};
-
-  if (req.user?.role !== "admin") {
-    filter.user = req.user.id;
+  const isStaffView =
+    hasPermission(req.user, "orders.view") && req.query.mine !== "true";
+  const filter = isStaffView
+    ? orderService.buildFilter({
+        ...req.query,
+        range: parseDateRange(req.query),
+      })
+    : { user: req.user.id };
+  if (isStaffView && req.query.customer) {
+    filter.user = assertObjectId(req.query.customer, "customer");
   }
-  if (req.query.status) filter.status = req.query.status;
-  if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
 
-  const result = await orderService.listOrders(filter, params);
-  res.json(result);
+  const result = await orderService.listOrders(
+    filter,
+    parseListOptions(req.query),
+  );
+  res.json(
+    isStaffView
+      ? { ...result, counts: await orderService.countByStatus() }
+      : { ...result, items: result.items.map(orderService.forCustomer) },
+  );
+});
+
+const exportOrders = asyncHandler(async (req, res) => {
+  const { items } = await orderService.listOrders(
+    orderService.buildFilter({
+      ...req.query,
+      range: parseDateRange(req.query),
+    }),
+    { page: 1, limit: 10000 },
+  );
+  const rows = items.map((order) => ({
+    number: orderService.orderNumber(order),
+    date: order.createdAt,
+    customer: orderService.customerName(order),
+    email: order.billingAddress?.email,
+    phone: order.billingAddress?.phone,
+    address: order.shippingAddress,
+    items: order.items
+      .map((item) => `${item.quantity} x ${item.productName}`)
+      .join("; "),
+    subtotal: order.subtotal || order.total - order.deliveryCharge,
+    discount: order.discount || 0,
+    delivery: order.deliveryCharge,
+    total: order.total,
+    refunded: order.refundedAmount || 0,
+    status: order.status,
+    payment: order.paymentStatus,
+    method: order.paymentMethod,
+  }));
+  sendCsv(
+    res,
+    "orders.csv",
+    toCsv(
+      rows,
+      Object.keys(rows[0] || { number: "" }).map((key) => ({ key })),
+    ),
+  );
 });
 
 const getOrder = asyncHandler(async (req, res) => {
   const order = await orderService.getOrderById(req.params.id);
-  if (!order) {
-    res.status(404);
-    throw new Error("Order not found");
-  }
+  const isOwner =
+    order && String(order.user?._id || "") === String(req.user.id);
+  const isStaff = hasPermission(req.user, "orders.view");
+  // The same answer for "missing" and "someone else's"
+  if (!order || (!isOwner && !isStaff)) throw httpError(404, "Order not found");
 
-  const ownerId = String(order.user?._id || order.user || "");
-  if (req.user.role !== "admin" && ownerId !== String(req.user.id)) {
-    res.status(404);
-    throw new Error("Order not found");
-  }
-  res.json(order);
+  res.json(
+    isStaff
+      ? { ...order, nextStatuses: orderService.NEXT_STATUSES[order.status] }
+      : orderService.forCustomer(order),
+  );
 });
 
 const trackOrder = asyncHandler(async (req, res) => {
@@ -100,6 +154,13 @@ const trackOrder = asyncHandler(async (req, res) => {
     deliveryCharge: order.deliveryCharge,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
+    courier: order.courier || "",
+    trackingNumber: order.trackingNumber || "",
+    trackingUrl: order.trackingUrl || "",
+    timeline: (order.timeline || []).map(({ event, createdAt }) => ({
+      event,
+      createdAt,
+    })),
     items: order.items.map((item) => ({
       name: item.product?.name || item.productName || "Product",
       quantity: item.quantity,
@@ -110,120 +171,152 @@ const trackOrder = asyncHandler(async (req, res) => {
   });
 });
 
-const cartService = require("../../cart/services/cartService");
+const quote = asyncHandler(async (req, res) => {
+  const { items, couponCode, city, district, email } = req.body;
+  const result = await quoteOrder({
+    items,
+    couponCode,
+    city,
+    district,
+    userId: req.user?.id,
+    email: typeof email === "string" ? email.trim() : "",
+  });
+  res.json({
+    ...result,
+    lines: result.lines.map(
+      ({ category: _c, trackInventory: _t, ...line }) => line,
+    ),
+  });
+});
 
 const createOrder = asyncHandler(async (req, res) => {
   const {
     items,
     total,
-    shippingAddress,
+    couponCode,
     billingAddress,
     shippingAddressDetails,
     shipToDifferentAddress,
     paymentMethod,
-    paymentStatus,
     orderNotes,
-    deliveryCharge,
-    deliveryZone,
-    customerType,
     guestCustomer,
   } = req.body;
 
-  if (!items?.length || !total) {
-    res.status(400);
-    throw new Error("Invalid order payload");
+  const { checkout } = await settingsService.getSettings();
+  const isGuest = !req.user?.id;
+  if (isGuest && !checkout.guestCheckout) {
+    throw httpError(401, "Sign in or create an account to place an order");
   }
 
-  const normalizedBillingAddress = normalizeAddress(billingAddress);
-  const normalizedShippingAddress = normalizeAddress(
-    shippingAddressDetails || billingAddress,
+  const method = paymentMethod || "cod";
+  if (!checkout.payments.some((item) => item.key === method && item.enabled)) {
+    throw httpError(400, "Choose one of the available payment methods");
+  }
+
+  const billing = normalizeAddress(billingAddress);
+  const shipping = normalizeAddress(
+    shipToDifferentAddress && shippingAddressDetails
+      ? shippingAddressDetails
+      : billingAddress,
   );
-
-  if (!hasRequiredAddressFields(normalizedBillingAddress)) {
-    res.status(400);
-    throw new Error("Billing address is required");
+  if (!hasRequiredAddressFields(billing)) {
+    throw httpError(400, "Enter a street address, district and phone number");
+  }
+  if (!hasRequiredAddressFields(shipping)) {
+    throw httpError(400, "Enter a street, district and phone for delivery");
   }
 
-  if (!hasRequiredAddressFields(normalizedShippingAddress)) {
-    res.status(400);
-    throw new Error("Shipping address is required");
+  const guest = {
+    firstName: String(guestCustomer?.firstName || billing.firstName).trim(),
+    lastName: String(guestCustomer?.lastName || billing.lastName).trim(),
+    email: String(guestCustomer?.email || billing.email).trim(),
+    phone: String(guestCustomer?.phone || billing.phone).trim(),
+  };
+  if (isGuest && (!guest.firstName || !guest.phone)) {
+    throw httpError(400, "Enter your name and phone number");
   }
 
-  const shippingAddressText =
-    String(shippingAddress || "").trim() || normalizedShippingAddress.formatted;
-
-  const isGuestOrder = !req.user?.id;
-
-  if (isGuestOrder) {
-    const guestFirstName = String(guestCustomer?.firstName || "").trim();
-    const guestPhone = String(guestCustomer?.phone || "").trim();
-
-    if (!guestFirstName || !guestPhone) {
-      res.status(400);
-      throw new Error("Guest firstName and phone are required");
-    }
-  }
-
-  const order = await orderService.createOrder({
-    user: req.user?.id,
-    customerType: isGuestOrder
-      ? "guest"
-      : customerType === "guest"
-        ? "guest"
-        : "registered",
-    guestCustomer: isGuestOrder
-      ? {
-          firstName: String(guestCustomer?.firstName || ""),
-          lastName: String(guestCustomer?.lastName || ""),
-          email: String(guestCustomer?.email || ""),
-          phone: String(guestCustomer?.phone || ""),
-        }
-      : undefined,
+  const order = await orderService.placeOrder({
     items,
-    total,
-    billingAddress: normalizedBillingAddress,
-    shippingAddressDetails: normalizedShippingAddress,
+    couponCode,
+    expectedTotal: total,
+    user: req.user?.id,
+    customerType: isGuest ? "guest" : "registered",
+    guestCustomer: isGuest ? guest : undefined,
+    billingAddress: billing,
+    shippingAddressDetails: shipping,
     shipToDifferentAddress: Boolean(shipToDifferentAddress),
-    shippingAddress: shippingAddressText,
-    paymentMethod,
-    paymentStatus,
-    orderNotes,
-    deliveryCharge,
-    deliveryZone,
+    shippingAddress: shipping.formatted,
+    paymentMethod: method,
+    orderNotes: String(orderNotes || "").slice(0, 1000),
   });
 
-  if (req.user?.id) {
-    await cartService.clearCart(req.user.id);
-  }
-  res.status(201).json(order);
+  if (!isGuest) await cartService.clearCart(req.user.id);
+  res.status(201).json(orderService.forCustomer(order));
 });
 
 const updateOrder = asyncHandler(async (req, res) => {
-  const allowedFields = [
-    "status",
-    "paymentStatus",
-    "paymentMethod",
-    "orderNotes",
-    "deliveryCharge",
-    "deliveryZone",
-    "billingAddress",
-    "shippingAddressDetails",
-    "shipToDifferentAddress",
-    "shippingAddress",
-  ];
-
-  const payload = Object.fromEntries(
-    Object.entries(req.body || {}).filter(([key]) =>
-      allowedFields.includes(key),
-    ),
+  const changes = { ...req.body };
+  ["billingAddress", "shippingAddressDetails"].forEach((key) => {
+    if (changes[key]) changes[key] = normalizeAddress(changes[key]);
+  });
+  const order = await orderService.updateOrder(
+    req.params.id,
+    changes,
+    req.user,
   );
-
-  const order = await orderService.updateOrder(req.params.id, payload);
-  if (!order) {
-    res.status(404);
-    throw new Error("Order not found");
-  }
-  res.json(order);
+  res.json({
+    ...order,
+    nextStatuses: orderService.NEXT_STATUSES[order.status],
+  });
 });
 
-module.exports = { trackOrder, listOrders, getOrder, createOrder, updateOrder };
+const bulkUpdateOrders = asyncHandler(async (req, res) => {
+  const { ids, status } = req.body;
+  const failed = [];
+  for (const id of ids) {
+    try {
+      await orderService.updateOrder(id, { status }, req.user);
+    } catch (error) {
+      failed.push({ id, message: error.message });
+    }
+  }
+  res.json({ updated: ids.length - failed.length, failed });
+});
+
+const addNote = asyncHandler(async (req, res) => {
+  res.json(await orderService.addNote(req.params.id, req.body.text, req.user));
+});
+
+const refundOrder = asyncHandler(async (req, res) => {
+  res.json(
+    await orderService.recordRefund(
+      req.params.id,
+      req.body.amount,
+      req.user,
+      req.body.note,
+    ),
+  );
+});
+
+const cancelOrder = asyncHandler(async (req, res) => {
+  res.json(
+    orderService.forCustomer(
+      await orderService.cancelByCustomer(req.params.id, req.user),
+    ),
+  );
+});
+
+module.exports = {
+  trackOrder,
+  listOrders,
+  exportOrders,
+  getOrder,
+  quote,
+  createOrder,
+  updateOrder,
+  bulkUpdateOrders,
+  addNote,
+  refundOrder,
+  cancelOrder,
+};

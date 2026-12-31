@@ -1,28 +1,10 @@
-import DashboardClientLayout from "./DashboardClientLayout";
+import DashboardLayout from "@/component/mainDashboard/rootDashboard/DashboardLayout";
 
 export const metadata = {
-  title: "My Account | Uomo",
-  description:
-    "Manage your Uomo account, orders, wishlist, addresses, and profile details.",
-  openGraph: {
-    siteName: "Uomo",
-    title: "My Account | Uomo",
-    description:
-      "Manage your Uomo account, orders, wishlist, addresses, and profile details.",
-    type: "website",
-    images: ["/favicon.png"],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "My Account | Uomo",
-    description:
-      "Manage your Uomo account, orders, wishlist, addresses, and profile details.",
-    images: ["/favicon.png"],
-  },
+  title: "My account",
+  robots: { index: false, follow: false },
 };
 
-const Layout = ({ children }) => {
-  return <DashboardClientLayout>{children}</DashboardClientLayout>;
-};
+const Layout = ({ children }) => <DashboardLayout>{children}</DashboardLayout>;
 
 export default Layout;

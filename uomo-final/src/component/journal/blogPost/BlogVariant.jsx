@@ -4,14 +4,12 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Container from "@/component/common/Container";
 import Images from "@/component/common/Images";
-import useAllJournals from "@/coustomHook/useAllJournals";
+import EmptyState from "@/component/common/EmptyState";
+import { formatDate } from "@/lib/date";
+import { toDescription } from "@/lib/seo";
+import PostCard from "./PostCard";
 
 const PAGE_SIZE = 6;
-
-const formatDate = (item) =>
-  new Date(item.publishedAt || item.createdAt).toLocaleDateString("en-US", {
-    dateStyle: "long",
-  });
 
 const Post = ({ item, layout }) => {
   const isRow = layout === "sidebar";
@@ -27,19 +25,23 @@ const Post = ({ item, layout }) => {
     >
       <Link
         to={`/journal/${item.slug}`}
-        className={`block overflow-hidden bg-[#f5f5f5] ${layout === "large" ? "aspect-[16/9]" : "aspect-[4/3]"}`}
+        tabIndex={-1}
+        aria-hidden="true"
+        className={`block overflow-hidden bg-secondbg ${layout === "large" ? "aspect-[16/9]" : "aspect-[4/3]"}`}
       >
         <Images
           imgSrc={item.coverImage}
           imgAlt=""
-          sizes={layout === "large" ? "930px" : "(min-width: 1024px) 33vw, 100vw"}
+          sizes={
+            layout === "large" ? "930px" : "(min-width: 1024px) 33vw, 100vw"
+          }
           className="h-full w-full object-cover"
         />
       </Link>
       <div className={isRow ? "self-center" : "pt-5"}>
         <p className="texts_14_regular text-second">
           {item.author ? `${item.author} · ` : ""}
-          {formatDate(item)}
+          {formatDate(item.publishedAt || item.createdAt)}
         </p>
         <h2
           className={`py-2 text-head ${layout === "large" ? "head_35_bold" : "head_26_medium"}`}
@@ -47,21 +49,21 @@ const Post = ({ item, layout }) => {
           <Link to={`/journal/${item.slug}`}>{item.title}</Link>
         </h2>
         <p className="line-clamp-3 pb-3 texts_14_regular text-head">
-          {item.excerpt || item.content}
+          {item.excerpt || toDescription(item.content, 240)}
         </p>
         <Link
           to={`/journal/${item.slug}`}
-          className="border-b-2 border-head texts_14_medium text-head"
+          className="border-b-2 border-head uppercase texts_14_medium text-head"
         >
-          CONTINUE READING
+          Continue reading
         </Link>
       </div>
     </article>
   );
 };
 
-const BlogVariant = ({ layout }) => {
-  const { data: journals = [], isLoading, isError } = useAllJournals();
+const BlogVariant = ({ layout = "default", journals }) => {
+  const isGrid = layout === "grid" || layout === "default";
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -77,7 +79,7 @@ const BlogVariant = ({ layout }) => {
       (item) =>
         (!category || item.category === category) &&
         (!term ||
-          `${item.title} ${item.excerpt} ${item.content}`
+          `${item.title} ${item.excerpt} ${toDescription(item.content, 5000)}`
             .toLowerCase()
             .includes(term)),
     );
@@ -89,16 +91,16 @@ const BlogVariant = ({ layout }) => {
       type="button"
       aria-pressed={category === item}
       onClick={() => setCategory(item)}
-      className={`cursor-pointer border-b-2 py-1 text-left texts_14_medium text-head ${category === item ? "border-head" : "border-transparent"}`}
+      className={`border-b-2 py-1 text-left texts_14_medium text-head ${category === item ? "border-head" : "border-transparent"}`}
     >
       {item || "All"}
     </button>
   ));
 
   return (
-    <div className="mt-[72px] pb-20 lg:mt-[85px]">
-      <div className="bg-[#f1ece6] py-14 text-center lg:py-20">
-        <h1 className="head_35_bold text-head">The Journal</h1>
+    <div className="pb-16 lg:pb-24">
+      <div className="bg-[#f1ece6] py-10 text-center lg:py-16">
+        <h1 className="head_35_bold text-head">Journal</h1>
       </div>
       <Container className="pt-10">
         {layout !== "sidebar" && (
@@ -112,37 +114,41 @@ const BlogVariant = ({ layout }) => {
           }
         >
           <div>
-            {isLoading && (
-              <p className="text-center texts_16_regular text-second">
-                Loading posts...
-              </p>
-            )}
-            {!isLoading && posts.length === 0 && (
-              <p className="py-10 text-center texts_16_regular text-second">
-                {isError
-                  ? "Posts could not be loaded. Please try again."
-                  : "No posts to show."}
-              </p>
+            {posts.length === 0 && (
+              <EmptyState
+                title={journals.length ? "No posts match" : "No posts yet"}
+                text={
+                  journals.length
+                    ? "Try another word or category."
+                    : "New stories will appear here."
+                }
+              />
             )}
             <div
               className={
-                layout === "grid"
-                  ? "grid gap-7.5 md:grid-cols-2 lg:grid-cols-3"
+                isGrid
+                  ? `grid gap-x-7.5 gap-y-12 md:grid-cols-2 ${layout === "grid" ? "lg:grid-cols-3" : ""}`
                   : "space-y-14"
               }
             >
-              {posts.slice(0, limit).map((item) => (
-                <Post key={item._id} item={item} layout={layout} />
-              ))}
+              {posts
+                .slice(0, limit)
+                .map((item, index) =>
+                  isGrid ? (
+                    <PostCard key={item._id} post={item} priority={index < 2} />
+                  ) : (
+                    <Post key={item._id} item={item} layout={layout} />
+                  ),
+                )}
             </div>
             {limit < posts.length && (
               <div className="pt-10 text-center">
                 <button
                   type="button"
                   onClick={() => setLimit((value) => value + PAGE_SIZE)}
-                  className="cursor-pointer border-b-2 border-head texts_14_medium text-head"
+                  className="btn btn-outline"
                 >
-                  SHOW MORE
+                  Show more
                 </button>
               </div>
             )}

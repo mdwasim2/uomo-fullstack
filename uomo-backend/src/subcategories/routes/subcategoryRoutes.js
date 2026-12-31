@@ -1,5 +1,4 @@
 const express = require("express");
-const multer = require("multer");
 const {
   getAllSubcategories,
   getSubcategory,
@@ -10,13 +9,9 @@ const {
   approveSubcategory,
   getPendingSubcategories,
 } = require("../controllers/subcategoryController");
-const {
-  protect,
-  admin,
-  merchant,
-} = require("../../middlewares/authMiddleware");
+const { protect, can, merchant } = require("../../middlewares/authMiddleware");
+const { imageUpload } = require("../../middlewares/upload");
 
-const uploadMiddleware = multer({ storage: multer.memoryStorage() });
 const router = express.Router();
 
 // Public routes
@@ -30,27 +25,32 @@ router.get("/category/:categoryId", getSubcategoriesByCategory);
 router.post(
   "/",
   protect,
-  admin,
-  uploadMiddleware.single("image"),
+  can("products.manage"),
+  imageUpload.single("image"),
   createSubcategory,
 );
 router.put(
   "/:id",
   protect,
-  admin,
-  uploadMiddleware.single("image"),
+  can("products.manage"),
+  imageUpload.single("image"),
   updateSubcategory,
 );
-router.delete("/:id", protect, admin, deleteSubcategory);
-router.put("/:id/approve", protect, admin, approveSubcategory);
-router.get("/admin/pending", protect, admin, getPendingSubcategories);
+router.delete("/:id", protect, can("products.manage"), deleteSubcategory);
+router.put("/:id/approve", protect, can("products.manage"), approveSubcategory);
+router.get(
+  "/admin/pending",
+  protect,
+  can("products.manage"),
+  getPendingSubcategories,
+);
 
 // Merchant routes (creates inactive subcategories)
 router.post(
   "/merchant",
   protect,
   merchant,
-  uploadMiddleware.single("image"),
+  imageUpload.single("image"),
   createSubcategory,
 );
 

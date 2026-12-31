@@ -1,8 +1,6 @@
 const Order = require("../../models/orderModel");
 const SalesTarget = require("../../models/salesTargetModel");
 
-const SUCCESSFUL_ORDER_STATUSES = ["paid", "shipped", "delivered"];
-
 const formatDateKey = (date) => {
   const year = date.getFullYear();
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
@@ -46,7 +44,7 @@ const getSalesTotalsForPeriod = async ({ periodStart, periodEnd }) => {
   const [summary] = await Order.aggregate([
     {
       $match: {
-        status: { $in: SUCCESSFUL_ORDER_STATUSES },
+        status: { $ne: "cancelled" },
         createdAt: {
           $gte: periodStart,
           $lt: periodEnd,
@@ -56,7 +54,11 @@ const getSalesTotalsForPeriod = async ({ periodStart, periodEnd }) => {
     {
       $group: {
         _id: null,
-        actualAmount: { $sum: "$total" },
+        actualAmount: {
+          $sum: {
+            $subtract: ["$total", { $ifNull: ["$refundedAmount", 0] }],
+          },
+        },
         orderCount: { $sum: 1 },
       },
     },

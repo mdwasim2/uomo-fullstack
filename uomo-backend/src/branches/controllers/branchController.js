@@ -1,12 +1,14 @@
 const asyncHandler = require("express-async-handler");
+const { parseListOptions } = require("../../utils/query");
+const httpError = require("../../utils/httpError");
 const branchService = require("../services/branchService");
 
 const getAllBranches = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
   const filter = {};
 
   if (req.query.merchant) filter.merchant = req.query.merchant;
@@ -38,14 +40,21 @@ const getBranch = asyncHandler(async (req, res) => {
   res.json(branch);
 });
 
+/** Merchants may only change their own branches. */
+const assertCanEdit = async (req) => {
+  if (req.user.role !== "merchant") return;
+  const branch = await branchService.getBranchById(req.params.id);
+  const owner = branch?.merchant?._id || branch?.merchant;
+  if (String(owner) !== String(req.user.id)) {
+    throw httpError(403, "You can only change your own stores");
+  }
+};
+
 const createBranch = asyncHandler(async (req, res) => {
   const merchantId =
-    req.user.role === "admin" ? req.body.merchant : req.user.id;
-
-  if (!merchantId) {
-    res.status(400);
-    throw new Error("Merchant is required to create a branch");
-  }
+    req.user.role === "merchant"
+      ? req.user.id
+      : req.body.merchant || req.user.id;
 
   const branchData = {
     ...req.body,
@@ -59,9 +68,8 @@ const createBranch = asyncHandler(async (req, res) => {
 const updateBranch = asyncHandler(async (req, res) => {
   const payload = { ...req.body };
 
-  if (req.user.role !== "admin") {
-    delete payload.merchant;
-  }
+  if (req.user.role === "merchant") delete payload.merchant;
+  await assertCanEdit(req);
 
   const branch = await branchService.updateBranch(req.params.id, payload);
   if (!branch) {
@@ -72,6 +80,7 @@ const updateBranch = asyncHandler(async (req, res) => {
 });
 
 const deleteBranch = asyncHandler(async (req, res) => {
+  await assertCanEdit(req);
   const branch = await branchService.deleteBranch(req.params.id);
   if (!branch) {
     res.status(404);
@@ -81,11 +90,11 @@ const deleteBranch = asyncHandler(async (req, res) => {
 });
 
 const getMerchantBranches = asyncHandler(async (req, res) => {
-  const params = {
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-    sort: req.query.sort || "-createdAt",
-  };
+  const params = parseListOptions(req.query, {
+    limit: 20,
+    maxLimit: 1000,
+    sort: "-createdAt",
+  });
   const filter = {};
 
   if (req.query.isActive !== undefined) {
