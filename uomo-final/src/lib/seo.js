@@ -17,29 +17,14 @@ export const toDescription = (html, length = 160) =>
     length,
   );
 
-/**
- * Metadata for one page. The root layout adds the store name to the title and
- * fills in the sharing tags it shares with every page.
- */
-export const pageMetadata = ({
-  title,
-  description,
-  path,
-  image,
-  type,
-  noindex,
-}) => ({
-  title,
-  ...(description && { description }),
-  ...(path && { alternates: { canonical: path } }),
-  ...(noindex && { robots: { index: false, follow: true } }),
-  ...((image || type) && {
-    openGraph: {
-      title,
-      description,
-      type: type || "website",
-      ...(path && { url: path }),
-      ...(image && { images: [image] }),
-    },
-  }),
+/** Breadcrumbs for search engines, from [name, path] pairs below Home. */
+export const breadcrumbData = (items) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [["Home", "/"], ...items].map(([name, path], index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name,
+    item: `${SITE_URL}${path}`,
+  })),
 });

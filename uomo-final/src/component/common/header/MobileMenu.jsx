@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import Sheet from "@/component/common/Sheet";
 import SocialLinks from "@/component/common/SocialLinks";
 import useHydrated from "@/coustomHook/useHydrated";
-import { shopPath } from "@/lib/product";
+import { categoryPath } from "@/lib/product";
 import { useCategoryTree, useSettings } from "@/lib/settingsContext";
 import useAuthStore, { selectIsLoggedIn } from "@/store/authSlice";
 
@@ -57,9 +57,9 @@ const MobileMenu = ({ open, onClose }) => {
         {header.menu.map((item) => {
           const links = [
             ...(item.showCategories
-              ? categories.map(({ title }) => ({
-                  label: title,
-                  url: shopPath({ category: title }),
+              ? categories.map((category) => ({
+                  label: category.title,
+                  url: categoryPath(category),
                 }))
               : []),
             ...(item.children || []),

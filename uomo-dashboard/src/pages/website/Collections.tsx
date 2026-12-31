@@ -17,6 +17,7 @@ const ids = (row: Collection) =>
 export default function Collections() {
   return (
     <CrudPage<Collection>
+      live
       title="Collections"
       description="Groups of products shown on the collection page"
       noun="collection"

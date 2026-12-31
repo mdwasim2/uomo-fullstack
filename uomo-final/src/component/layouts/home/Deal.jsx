@@ -37,7 +37,7 @@ const Timer = ({ days, hours, minutes, seconds, completed }) =>
   );
 
 /** A promotion, with a countdown when it has an end date. */
-const Deal = ({ settings }) => {
+const Deal = ({ settings, alts = {} }) => {
   // The time left differs between the server and the browser
   const isHydrated = useHydrated();
   const { image, eyebrow, title, subtitle, endsAt, buttonLabel, buttonUrl } =
@@ -49,6 +49,7 @@ const Deal = ({ settings }) => {
       <div className="relative flex min-h-[420px] items-end overflow-hidden bg-slide py-10 lg:mx-15 lg:min-h-[600px] lg:py-20">
         <Images
           imgSrc={image}
+          imgAlt={alts[image]}
           sizes="100vw"
           className="absolute inset-0 h-full w-full object-cover"
         />

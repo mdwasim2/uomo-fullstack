@@ -54,7 +54,7 @@ Automated accessibility checks find only part of the possible problems. No one h
 
 ## Remaining issues
 
-- **Backend packages**: known vulnerabilities remain in `mongoose` 7 (critical, through the MongoDB driver) and `cloudinary` 1 (high). They are fixed only in new major versions, which should be tried with your live services. `jsonwebtoken` was upgraded, and both frontends report none.
+- **Backend packages**: `mongoose` 9 and `cloudinary` 2 replaced the versions with known vulnerabilities. Try an upload with your live Cloudinary account.
 - **Refunds are recorded, not sent.** Pay the customer back in your bank or the SSLCommerz panel.
 - **Customers get one order email**, when the order is received, and only once `SMTP_*` is set. Later steps, such as shipping, are shown in the account and in order tracking but not emailed.
 - **The shop filters in the browser** and loads up to 1000 products. A larger catalog needs filtering in the API.

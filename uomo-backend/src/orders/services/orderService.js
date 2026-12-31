@@ -273,7 +273,7 @@ const updateOrder = async (id, changes, actor) => {
       $set: set,
       ...(events.length ? { $push: { timeline: { $each: events } } } : {}),
     },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   );
   if (!updated) {
     throw httpError(409, "Someone else just changed this order. Reload it.");
@@ -289,7 +289,7 @@ const addNote = async (id, text, actor) => {
   const order = await Order.findByIdAndUpdate(
     id,
     { $push: { internalNotes: { text, userName: actor.name } } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!order) throw httpError(404, "Order not found");
   return getOrderById(id);
@@ -340,7 +340,7 @@ const markPaid = async (id, reference) =>
       },
       $push: { timeline: { event: "Online payment received" } },
     },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
 
 const cancelByCustomer = async (id, user) => {

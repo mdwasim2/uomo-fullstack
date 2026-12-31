@@ -1,11 +1,19 @@
 import { fetchHome, fetchSettings } from "@/api/serverFetch";
 import EmptyState from "@/component/common/EmptyState";
 import HomeSections from "@/component/layouts/home/HomeSections";
+import { pageMetadata } from "@/lib/pageMetadata";
 
-export const metadata = { alternates: { canonical: "/" } };
+export const generateMetadata = async () => {
+  const { store, seo } = await fetchSettings();
+  return pageMetadata({
+    title: { absolute: seo.title || store.name },
+    description: seo.description,
+    path: "/",
+  });
+};
 
 const Page = async () => {
-  const [sections, { store }] = await Promise.all([
+  const [{ sections, alts }, { store }] = await Promise.all([
     fetchHome(),
     fetchSettings(),
   ]);
@@ -16,7 +24,7 @@ const Page = async () => {
         <h1 className="sr-only">{store.name}</h1>
       )}
       {sections.length ? (
-        <HomeSections sections={sections} />
+        <HomeSections sections={sections} alts={alts} />
       ) : (
         <EmptyState
           title="Browse the store"

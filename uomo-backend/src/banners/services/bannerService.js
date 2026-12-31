@@ -40,7 +40,7 @@ const updateBanner = async (id, payload) => {
   }
 
   return Banner.findByIdAndUpdate(id, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).lean();
 };

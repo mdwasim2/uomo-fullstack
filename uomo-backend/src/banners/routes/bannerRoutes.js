@@ -6,27 +6,36 @@ const {
   updateBanner,
   deleteBanner,
 } = require("../controllers/bannerController");
-const { protect, can } = require("../../middlewares/authMiddleware");
+const {
+  protect,
+  can,
+  guardPublish,
+} = require("../../middlewares/authMiddleware");
 const { imageUpload } = require("../../middlewares/upload");
 
+const Model = require("../../models/bannerModel");
+
 const router = express.Router();
+const guard = guardPublish(Model);
 
 router.get("/", getAllBanners);
 router.get("/:id", getBanner);
 router.post(
   "/",
   protect,
-  can("content.manage"),
+  can("home.manage"),
   imageUpload.single("bgImage"),
+  guard,
   createBanner,
 );
 router.put(
   "/:id",
   protect,
-  can("content.manage"),
+  can("home.manage"),
   imageUpload.single("bgImage"),
+  guard,
   updateBanner,
 );
-router.delete("/:id", protect, can("content.manage"), deleteBanner);
+router.delete("/:id", protect, can("home.manage"), guard, deleteBanner);
 
 module.exports = router;

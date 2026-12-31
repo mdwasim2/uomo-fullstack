@@ -9,6 +9,16 @@ const label = (value) =>
       : value || "",
   ).trim();
 
+/** Drops what no page reads: lists hold hundreds of these. */
+const toVariant = ({
+  product: _product,
+  isActive: _isActive,
+  createdAt: _createdAt,
+  updatedAt: _updatedAt,
+  __v,
+  ...variant
+}) => variant;
+
 export const normalizeProduct = (product) => {
   const images = (
     Array.isArray(product?.images) ? product.images : [product?.image]
@@ -27,9 +37,9 @@ export const normalizeProduct = (product) => {
     rating: Number(product?.rating || 0),
     reviewCount: Number(product?.reviewCount || 0),
     tags: Array.isArray(product?.tags) ? product.tags : [],
-    variants: (Array.isArray(product?.variants) ? product.variants : []).filter(
-      (item) => item?._id && item.isActive !== false,
-    ),
+    variants: (Array.isArray(product?.variants) ? product.variants : [])
+      .filter((item) => item?._id && item.isActive !== false)
+      .map(toVariant),
   };
 };
 
@@ -42,6 +52,20 @@ export const shopPath = (filters = {}) => {
   ).toString();
   return query ? `/shop?${query}` : "/shop";
 };
+
+/** A category's own page, optionally with filters: { subcategory: "Boots" }. */
+export const categoryPath = (category, filters = {}) => {
+  if (!category?.slug)
+    return shopPath({ category: category?.title, ...filters });
+  const [, query] = shopPath(filters).split("?");
+  return `/category/${category.slug}${query ? `?${query}` : ""}`;
+};
+
+/** Products carry the name of their category, not the category itself. */
+export const findCategory = (categories, title) =>
+  categories.find(
+    (item) => item.title.toLowerCase() === String(title || "").toLowerCase(),
+  );
 
 /** An option without its own price costs the same as the product. */
 export const priceOf = (product, variant) =>

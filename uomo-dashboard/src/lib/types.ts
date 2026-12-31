@@ -117,7 +117,10 @@ export type Category = {
   _id: string;
   title: string;
   subtitle?: string;
+  slug: string;
+  description?: string;
   image: string;
+  imageAlt?: string;
   isActive: boolean;
   displayOrder?: number;
   seo?: { title: string; description: string };
@@ -136,18 +139,33 @@ export type Media = {
   url: string;
   filename: string;
   alt?: string;
+  kind?: "image" | "file";
+  folder?: string;
+  mimeType?: string;
+  width?: number;
+  height?: number;
   size?: number;
   createdAt: string;
 };
 
-export type Page = {
-  _id: string;
+export type PageContent = {
   title: string;
   slug: string;
   content: string;
+  banner: { image: string; text: string; textColor: "dark" | "light" };
+  sections: Section[];
+  isListed: boolean;
+  seo: { title: string; description: string; image: string };
+};
+
+export type Page = PageContent & {
+  _id: string;
+  /** "builtin" pages are drawn by the storefront; only their texts change */
+  kind?: "page" | "builtin";
   status: "draft" | "published";
-  isListed?: boolean;
-  seo?: { title: string; description: string };
+  /** Changes to a published page that are not live yet */
+  draft?: Partial<PageContent> | null;
+  hasDraft?: boolean;
   updatedAt: string;
 };
 
@@ -162,6 +180,7 @@ export type Journal = {
   author: string;
   isActive: boolean;
   publishedAt: string;
+  seo?: { title: string; description: string };
 };
 
 export type Section = {
@@ -175,7 +194,15 @@ export type MenuLink = { label: string; url: string };
 
 export type Settings = {
   store: Record<
-    "name" | "logoUrl" | "faviconUrl" | "email" | "phone" | "address" | "hours",
+    | "name"
+    | "logoUrl"
+    | "faviconUrl"
+    | "email"
+    | "phone"
+    | "address"
+    | "hours"
+    | "legalName"
+    | "registration",
     string
   >;
   announcement: { enabled: boolean; text: string; url: string };
@@ -208,6 +235,14 @@ export type Settings = {
     shareImage: string;
     allowIndexing: boolean;
     googleVerification: string;
+    bingVerification: string;
+    xHandle: string;
+  };
+  tracking: {
+    googleAnalyticsId: string;
+    googleTagManagerId: string;
+    metaPixelId: string;
+    askConsent: boolean;
   };
   checkout: {
     guestCheckout: boolean;

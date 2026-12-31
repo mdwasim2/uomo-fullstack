@@ -8,7 +8,7 @@ const COLUMNS = {
   3: "md:grid-cols-3",
 };
 
-const Banners = ({ settings }) => {
+const Banners = ({ settings, alts }) => {
   const items = (settings.items || []).filter(
     (item) => item.image || item.title,
   );
@@ -30,6 +30,7 @@ const Banners = ({ settings }) => {
               >
                 <Images
                   imgSrc={item.image}
+                  imgAlt={alts[item.image]}
                   sizes={
                     items.length === 1
                       ? "100vw"

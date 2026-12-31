@@ -49,6 +49,7 @@ export default function Stores() {
   const { isMerchant } = useAuth();
   return (
     <CrudPage<Store>
+      live
       title="Store locations"
       description="Shown in the store finder"
       noun="location"

@@ -30,7 +30,7 @@ const updateLimitedEdition = async (id, payload) => {
   if (!existing) return null;
 
   return LimitedEdition.findByIdAndUpdate(id, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   })
     .populate("product")

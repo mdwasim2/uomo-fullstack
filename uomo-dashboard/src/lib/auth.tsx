@@ -9,6 +9,8 @@ type Auth = {
   isError: boolean;
   can: (permission: string) => boolean;
   isMerchant: boolean;
+  /** Others may prepare changes, but not put them on the website */
+  canPublish: boolean;
   signIn: (id: string, password: string, keep: boolean) => Promise<User>;
   signOut: () => Promise<void>;
 };
@@ -48,14 +50,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const forget = () =>
     client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== "me" });
 
+  const can = (permission: string) =>
+    user?.role === "admin" ||
+    Boolean(user?.role === "staff" && user.permissions?.includes(permission));
+
   const value: Auth = {
     user,
     isLoading: isPending,
     isError,
     isMerchant: user?.role === "merchant",
-    can: (permission) =>
-      user?.role === "admin" ||
-      Boolean(user?.role === "staff" && user.permissions?.includes(permission)),
+    can,
+    canPublish: user?.role === "merchant" || can("content.publish"),
     signIn: async (identifier, password, keep) => {
       const session = await api.post<{
         accessToken: string;

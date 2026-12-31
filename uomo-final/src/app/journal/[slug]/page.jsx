@@ -6,7 +6,8 @@ import {
 } from "@/api/serverFetch";
 import JsonLd from "@/component/common/JsonLd";
 import SingleBlog from "@/component/journal/SingleBlog";
-import { SITE_URL, pageMetadata, toDescription } from "@/lib/seo";
+import { pageMetadata } from "@/lib/pageMetadata";
+import { SITE_URL, breadcrumbData, toDescription } from "@/lib/seo";
 
 export const generateStaticParams = () => [];
 
@@ -14,8 +15,9 @@ export const generateMetadata = async ({ params }) => {
   const post = await fetchJournalBySlug((await params).slug);
   if (!post) return {};
   return pageMetadata({
-    title: post.title,
-    description: post.excerpt || toDescription(post.content),
+    title: post.seo?.title || post.title,
+    description:
+      post.seo?.description || post.excerpt || toDescription(post.content),
     path: `/journal/${post.slug}`,
     image: post.coverImage,
     type: "article",
@@ -34,18 +36,24 @@ const Page = async ({ params }) => {
   return (
     <>
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "BlogPosting",
-          headline: post.title,
-          image: post.coverImage || undefined,
-          datePublished: post.publishedAt || post.createdAt,
-          dateModified: post.updatedAt,
-          author: post.author
-            ? { "@type": "Person", name: post.author }
-            : { "@type": "Organization", name: store.name },
-          mainEntityOfPage: `${SITE_URL}/journal/${post.slug}`,
-        }}
+        data={[
+          breadcrumbData([
+            ["Journal", "/journal"],
+            [post.title, `/journal/${post.slug}`],
+          ]),
+          {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            headline: post.title,
+            image: post.coverImage || undefined,
+            datePublished: post.publishedAt || post.createdAt,
+            dateModified: post.updatedAt,
+            author: post.author
+              ? { "@type": "Person", name: post.author }
+              : { "@type": "Organization", name: store.name },
+            mainEntityOfPage: `${SITE_URL}/journal/${post.slug}`,
+          },
+        ]}
       />
       <SingleBlog
         post={post}

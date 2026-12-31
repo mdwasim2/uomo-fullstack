@@ -87,7 +87,7 @@ const updateUser = async (id, payload) => {
         $unset: Object.fromEntries(emptied.map((key) => [key, 1])),
       }),
     },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
 };
 
@@ -198,7 +198,10 @@ const startSession = async (userId) => {
   );
   await User.updateOne(
     { _id: userId },
-    { $push: { sessions: { $each: [session], $slice: -MAX_SESSIONS } } },
+    {
+      $push: { sessions: { $each: [session], $slice: -MAX_SESSIONS } },
+      $set: { lastLoginAt: new Date() },
+    },
   );
   return { accessToken, refreshToken };
 };
@@ -295,7 +298,7 @@ const updateMerchantStatus = async (merchantId, merchantStatus) => {
     { _id: merchantId, role: "merchant" },
     { merchantStatus },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     },
   ).lean();

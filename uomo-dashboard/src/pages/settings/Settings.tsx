@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { ImageField } from "../../components/MediaPicker";
 import { SaveBar } from "../../components/SaveBar";
 import { Sortable } from "../../components/Sortable";
 import {
@@ -17,7 +16,6 @@ import {
 } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { STORE_URL } from "../../lib/format";
 import { useAction, useItem } from "../../lib/hooks";
 import { useSettings } from "../../lib/settings";
 import type { Settings as All } from "../../lib/types";
@@ -26,7 +24,7 @@ const TABS = [
   { value: "store", label: "Store" },
   { value: "checkout", label: "Checkout and payments" },
   { value: "shipping", label: "Shipping" },
-  { value: "seo", label: "Search engines" },
+  { value: "tracking", label: "Tracking" },
 ];
 
 export default function Settings() {
@@ -55,9 +53,9 @@ function Groups({ tab }: { tab: string }) {
   const { draft, setGroup, query, save, isDirty, reset, guard } = useSettings(
     tab === "checkout"
       ? ["checkout"]
-      : tab === "seo"
-        ? ["seo"]
-        : can("content.manage")
+      : tab === "tracking"
+        ? ["tracking"]
+        : can("appearance.manage")
           ? ["store", "social"]
           : ["store"],
   );
@@ -73,10 +71,10 @@ function Groups({ tab }: { tab: string }) {
             onChange={(changes) => setGroup("checkout", changes)}
           />
         )}
-        {tab === "seo" && (
-          <SeoGroup
-            value={draft.seo}
-            onChange={(changes) => setGroup("seo", changes)}
+        {tab === "tracking" && (
+          <TrackingGroup
+            value={draft.tracking}
+            onChange={(changes) => setGroup("tracking", changes)}
           />
         )}
       </div>
@@ -98,6 +96,8 @@ const SOCIAL = {
   youtube: "YouTube",
   tiktok: "TikTok",
   pinterest: "Pinterest",
+  linkedin: "LinkedIn",
+  whatsapp: "WhatsApp",
 };
 
 function StoreGroup({
@@ -132,6 +132,23 @@ function StoreGroup({
           />
         </div>
       </Card>
+      <Card
+        title="Business"
+        description="Shown at the bottom of every page, and to search engines"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Registered name"
+            hint="If it differs from the store's name"
+            {...bind("legalName")}
+          />
+          <Input
+            label="Registration"
+            hint="For example your trade licence or BIN"
+            {...bind("registration")}
+          />
+        </div>
+      </Card>
       {social && (
         <Card
           title="Social pages"
@@ -143,7 +160,11 @@ function StoreGroup({
                 key={key}
                 label={name}
                 type="url"
-                placeholder="https://"
+                placeholder={
+                  key === "whatsapp"
+                    ? "https://wa.me/8801700000000"
+                    : "https://"
+                }
                 value={social[key] || ""}
                 onChange={(event) =>
                   setGroup("social", { [key]: event.target.value })
@@ -263,64 +284,58 @@ function CheckoutGroup({
   );
 }
 
-function SeoGroup({
+const TRACKING = [
+  {
+    name: "googleAnalyticsId",
+    label: "Google Analytics",
+    placeholder: "G-XXXXXXXXXX",
+    hint: "Under Admin, Data streams, your website",
+  },
+  {
+    name: "googleTagManagerId",
+    label: "Google Tag Manager",
+    placeholder: "GTM-XXXXXXX",
+    hint: "At the top of your container",
+  },
+  {
+    name: "metaPixelId",
+    label: "Meta pixel",
+    placeholder: "1234567890123456",
+    hint: "In Events Manager, under your data source",
+  },
+] as const;
+
+function TrackingGroup({
   value,
   onChange,
 }: {
-  value: All["seo"];
-  onChange: (changes: Partial<All["seo"]>) => void;
+  value: All["tracking"];
+  onChange: (changes: Partial<All["tracking"]>) => void;
 }) {
   return (
-    <>
-      <Card title="Homepage in search results">
-        <div className="mb-5 rounded-control border border-line p-4">
-          <p className="text-sm text-ink-2">
-            {STORE_URL.replace(/^https?:\/\//, "")}
-          </p>
-          <p className="truncate text-lg">{value.title}</p>
-          <p className="line-clamp-2 text-ink-2">{value.description}</p>
-        </div>
-        <div className="space-y-4">
+    <Card
+      title="Tracking"
+      description="Paste only the ID. Leave the ones you do not use empty."
+    >
+      <div className="space-y-4">
+        {TRACKING.map(({ name, ...field }) => (
           <Input
-            label="Title"
-            maxLength={70}
-            hint={`${value.title.length} of about 60 characters`}
-            value={value.title}
-            onChange={(event) => onChange({ title: event.target.value })}
-          />
-          <Textarea
-            label="Description"
-            maxLength={200}
-            hint={`${value.description.length} of about 155 characters`}
-            value={value.description}
-            onChange={(event) => onChange({ description: event.target.value })}
-          />
-          <ImageField
-            label="Sharing image"
-            hint="Shown when someone shares your store, 1200 by 630 pixels"
-            value={value.shareImage}
-            onChange={(shareImage) => onChange({ shareImage })}
-          />
-        </div>
-      </Card>
-      <Card title="Indexing">
-        <div className="space-y-4">
-          <Switch
-            label="Let search engines list your store"
-            checked={value.allowIndexing}
-            onChange={(allowIndexing) => onChange({ allowIndexing })}
-          />
-          <Input
-            label="Google verification code"
-            hint="The content value of the tag from Search Console"
-            value={value.googleVerification}
+            key={name}
+            {...field}
+            value={value[name]}
             onChange={(event) =>
-              onChange({ googleVerification: event.target.value })
+              onChange({ [name]: event.target.value.trim() })
             }
           />
-        </div>
-      </Card>
-    </>
+        ))}
+        <Switch
+          label="Ask visitors first"
+          hint="Nothing is loaded until they agree. Many countries require this by law."
+          checked={value.askConsent}
+          onChange={(askConsent) => onChange({ askConsent })}
+        />
+      </div>
+    </Card>
   );
 }
 

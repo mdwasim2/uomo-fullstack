@@ -1,12 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { FiSliders, FiX } from "react-icons/fi";
 import { Link } from "react-router-dom";
-import { Autoplay, Pagination } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
-import "swiper/css";
-import "swiper/css/pagination";
 import shopBanner from "@/assets/images/shop-banner.webp";
 import Breadcrumbs from "@/component/common/Breadcrumbs";
 import Container from "@/component/common/Container";
@@ -28,6 +25,11 @@ import {
   filterProducts,
   sameText,
 } from "@/lib/shopFilters";
+
+// Only some layouts have the slider, and its library is large
+const ShopSlider = dynamic(
+  () => import("@/component/shopMain/shop/ShopSlider"),
+);
 
 const PAGE_SIZE = 12;
 
@@ -145,38 +147,6 @@ const Header = ({ type, title, shop }) => {
   );
 };
 
-const Slider = ({ products }) => (
-  <Swiper
-    modules={[Autoplay, Pagination]}
-    pagination={{ clickable: true }}
-    autoplay={{ delay: 6000, pauseOnMouseEnter: true }}
-    className="uomo_dots mb-8 w-full bg-secondbg"
-  >
-    {products.slice(0, 3).map((product) => (
-      <SwiperSlide key={product.id}>
-        <Link
-          to={productPath(product)}
-          className="grid h-[260px] grid-cols-2 items-center lg:h-[340px]"
-        >
-          <span className="p-6 lg:p-12">
-            <span className="line-clamp-3 head_26_medium text-head">
-              {product.title}
-            </span>
-            <span className="mt-4 inline-block border-b-2 border-head uppercase texts_14_medium text-head">
-              Shop now
-            </span>
-          </span>
-          <Images
-            imgSrc={product.thumbnail}
-            sizes="50vw"
-            className="h-full w-full object-cover object-top"
-          />
-        </Link>
-      </SwiperSlide>
-    ))}
-  </Swiper>
-);
-
 const ListRow = ({ product }) => (
   <article className="grid grid-cols-[120px_1fr] gap-5 border-b border-footer pb-7 sm:grid-cols-[220px_1fr] sm:gap-8">
     <Link
@@ -292,7 +262,7 @@ const Results = ({ products, view, cols, promo }) => {
 const LISTS = ["category", "subcategory", "brand", "color", "size"];
 
 const ActiveFilters = ({ shop }) => {
-  const { filters, change, toggle, clear } = shop;
+  const { chosen: filters, change, toggle, clear } = shop;
   const chips = [
     ...LISTS.flatMap((key) =>
       filters[key].map((value) => [value, () => toggle(key, value)]),
@@ -340,8 +310,8 @@ const ActiveFilters = ({ shop }) => {
 };
 
 /** The shop, drawn with one of the layouts in helper/layoutVariants.js. */
-const ShopVariantView = ({ config, initialProducts }) => {
-  const shop = useShopFilters();
+const ShopVariantView = ({ config, initialProducts, category }) => {
+  const shop = useShopFilters(category);
   const { filters } = shop;
   const {
     data: allProducts = [],
@@ -367,7 +337,7 @@ const ShopVariantView = ({ config, initialProducts }) => {
     page * PAGE_SIZE,
   );
   const title = headingFor(filters);
-  const filterCount = countFilters(filters);
+  const filterCount = countFilters(shop.chosen);
   const isCounting = isLoading || isPlaceholderData;
 
   return (
@@ -391,7 +361,7 @@ const ShopVariantView = ({ config, initialProducts }) => {
           )}
           <div className="min-w-0">
             {config.slider && allProducts.length > 0 && (
-              <Slider products={allProducts} />
+              <ShopSlider products={allProducts} />
             )}
             <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-6">
               <Breadcrumbs
@@ -458,6 +428,12 @@ const ShopVariantView = ({ config, initialProducts }) => {
                   className="grid grid-cols-2 gap-8 lg:grid-cols-3 xl:grid-cols-6"
                 />
               </div>
+            )}
+
+            {category?.description && (
+              <p className="max-w-[760px] whitespace-pre-line pb-6 leading-7! texts_16_regular text-second">
+                {category.description}
+              </p>
             )}
 
             <ActiveFilters shop={shop} />

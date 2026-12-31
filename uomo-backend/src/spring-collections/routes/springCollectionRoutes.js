@@ -6,27 +6,42 @@ const {
   updateSpringCollection,
   deleteSpringCollection,
 } = require("../controllers/springCollectionController");
-const { protect, can } = require("../../middlewares/authMiddleware");
+const {
+  protect,
+  can,
+  guardPublish,
+} = require("../../middlewares/authMiddleware");
 const { imageUpload } = require("../../middlewares/upload");
 
+const Model = require("../../models/springCollectionModel");
+
 const router = express.Router();
+const guard = guardPublish(Model);
 
 router.get("/", getAllSpringCollections);
 router.get("/:id", getSpringCollection);
 router.post(
   "/",
   protect,
-  can("content.manage"),
+  can("home.manage"),
   imageUpload.single("bgImage"),
+  guard,
   createSpringCollection,
 );
 router.put(
   "/:id",
   protect,
-  can("content.manage"),
+  can("home.manage"),
   imageUpload.single("bgImage"),
+  guard,
   updateSpringCollection,
 );
-router.delete("/:id", protect, can("content.manage"), deleteSpringCollection);
+router.delete(
+  "/:id",
+  protect,
+  can("home.manage"),
+  guard,
+  deleteSpringCollection,
+);
 
 module.exports = router;

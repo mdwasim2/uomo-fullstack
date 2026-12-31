@@ -4,45 +4,61 @@ import clsx from "clsx";
 import { api, errorMessage } from "../lib/api";
 import { useAction, useList } from "../lib/hooks";
 import type { Media } from "../lib/types";
-import { SearchBox } from "./DataTable";
+import { Filter, SearchBox } from "./DataTable";
 import { Dialog } from "./Dialog";
 import { Sortable } from "./Sortable";
 import { Button, Empty, LoadError, Skeleton, Thumb } from "./ui";
 
-const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/avif";
+const IMAGES = "image/jpeg,image/png,image/webp,image/gif,image/avif";
+const FILES = `${IMAGES},application/pdf`;
 
-export const useUpload = (onDone?: (items: Media[]) => void) =>
+export const useUpload = (onDone?: (items: Media[]) => void, folder?: string) =>
   useAction(
     async (files: File[]) => {
       const form = new FormData();
       files.forEach((file) => form.append("files", file));
+      if (folder) form.append("folder", folder);
       return (await api.post<{ items: Media[] }>("/media", form)).items;
     },
     {
       refresh: ["/media"],
       onDone,
       done: (items) =>
-        items.length === 1
-          ? "Image uploaded"
-          : `${items.length} images uploaded`,
+        items.length === 1 ? "File uploaded" : `${items.length} files uploaded`,
     },
   );
+
+export const folderLabel = (name = "") =>
+  !name || name === "library" ? "Library" : name;
+
+export const useFolders = () => {
+  const { data } = useList<{ name: string; count: number }>("/media/folders");
+  return (data?.items || []).map((item) => ({
+    value: item.name,
+    label: `${folderLabel(item.name)} (${item.count})`,
+  }));
+};
 
 export function UploadButton({
   onUploaded,
   multiple = true,
+  folder,
+  allowFiles,
 }: {
   onUploaded?: (items: Media[]) => void;
   multiple?: boolean;
+  folder?: string;
+  /** PDFs too, not only pictures */
+  allowFiles?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const upload = useUpload(onUploaded);
+  const upload = useUpload(onUploaded, folder);
   return (
     <>
       <input
         ref={input}
         type="file"
-        accept={ACCEPT}
+        accept={allowFiles ? FILES : IMAGES}
         multiple={multiple}
         hidden
         onChange={(event) => {
@@ -73,8 +89,15 @@ export function MediaDialog({
 }) {
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(48);
+  const [folder, setFolder] = useState("");
+  const folders = useFolders();
   const [picked, setPicked] = useState<string[]>([]);
-  const query = useList<Media>("/media", { search, limit });
+  const query = useList<Media>("/media", {
+    search,
+    limit,
+    folder,
+    kind: "image",
+  });
   const choose = (url: string) =>
     setPicked((current) =>
       current.includes(url)
@@ -106,9 +129,24 @@ export function MediaDialog({
       }
     >
       <div className="mb-4 flex flex-wrap justify-between gap-2">
-        <SearchBox label="Search images" value={search} onChange={setSearch} />
+        <span className="flex flex-wrap gap-2">
+          <SearchBox
+            label="Search images"
+            value={search}
+            onChange={setSearch}
+          />
+          {folders.length > 1 && (
+            <Filter
+              label="All folders"
+              options={folders}
+              value={folder}
+              onChange={setFolder}
+            />
+          )}
+        </span>
         <UploadButton
           multiple={multiple}
+          folder={folder}
           onUploaded={(items) =>
             setPicked((current) => [
               ...(multiple ? current : []),

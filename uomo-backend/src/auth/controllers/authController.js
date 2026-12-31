@@ -2,6 +2,7 @@ const asyncHandler = require("express-async-handler");
 const authService = require("../services/authService");
 const { parseListOptions, contains } = require("../../utils/query");
 const { notify } = require("../../notifications/services/notificationService");
+const { recordSignIn } = require("../../middlewares/activityLogger");
 const passwordResetService = require("../services/passwordResetService");
 
 /** The account as its owner sees it. */
@@ -123,10 +124,21 @@ const login = asyncHandler(async (req, res) => {
     throw new Error("Identifier (email/phone) and password are required");
   }
 
-  const user = await authService.authenticateUser(identifier, password);
+  let user;
+  try {
+    user = await authService.authenticateUser(identifier, password);
+  } catch (error) {
+    // Not awaited: response time must not reveal whose account it is
+    authService
+      .findUserByEmailOrPhone(identifier)
+      .then((account) => recordSignIn(account, req, false))
+      .catch(() => undefined);
+    throw error;
+  }
   const { accessToken, refreshToken } = await authService.startSession(
     user._id,
   );
+  recordSignIn(user, req, true);
 
   setTokenCookies(res, accessToken, refreshToken);
 

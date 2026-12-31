@@ -8,7 +8,7 @@ export const metadata = {
 };
 
 const Page = async () => {
-  const hero = (await fetchHome()).find(({ type }) => type === "hero");
+  const hero = (await fetchHome()).sections.find(({ type }) => type === "hero");
   const image = hero?.settings?.slides?.[0]?.image;
   return (
     <section className="relative flex min-h-[calc(100vh-85px)] items-center justify-center overflow-hidden bg-[#f1ece6] px-5">

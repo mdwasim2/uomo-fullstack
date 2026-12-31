@@ -43,6 +43,18 @@ const validatePayload = ({ title, content, coverImage }, isCreate = true) => {
   return "";
 };
 
+const isLive = (journal) =>
+  journal.isActive && new Date(journal.publishedAt) <= new Date();
+
+const parseSeo = (value) => ({
+  title: String(value?.title || "")
+    .trim()
+    .slice(0, 120),
+  description: String(value?.description || "")
+    .trim()
+    .slice(0, 320),
+});
+
 const getAllJournals = asyncHandler(async (req, res) => {
   const params = parseListOptions(req.query, {
     limit: 20,
@@ -57,6 +69,7 @@ const getAllJournals = asyncHandler(async (req, res) => {
       : req.query.isActive !== undefined
         ? req.query.isActive === "true"
         : undefined,
+    isPublic: !hasPermission(req.user, "content.manage"),
     category: req.query.category || "",
     search: req.query.search || "",
   });
@@ -69,7 +82,7 @@ const getJournal = asyncHandler(async (req, res) => {
   const journal = await journalService.getJournalById(req.params.id);
   if (
     !journal ||
-    (!journal.isActive && !hasPermission(req.user, "content.manage"))
+    (!isLive(journal) && !hasPermission(req.user, "content.manage"))
   ) {
     res.status(404);
     throw new Error("Journal not found");
@@ -82,7 +95,7 @@ const getJournalBySlug = asyncHandler(async (req, res) => {
   const journal = await journalService.getJournalBySlug(req.params.slug);
   if (
     !journal ||
-    (!journal.isActive && !hasPermission(req.user, "content.manage"))
+    (!isLive(journal) && !hasPermission(req.user, "content.manage"))
   ) {
     res.status(404);
     throw new Error("Journal not found");
@@ -110,6 +123,7 @@ const createJournal = asyncHandler(async (req, res) => {
     author: req.body.author?.trim() || "Admin",
     isActive: req.body.isActive !== "false" && req.body.isActive !== false,
     publishedAt: req.body.publishedAt || new Date().toISOString(),
+    seo: parseSeo(req.body.seo),
   });
 
   res.status(201).json(journal);
@@ -173,6 +187,7 @@ const updateJournal = asyncHandler(async (req, res) => {
         ? existing.isActive
         : req.body.isActive !== "false" && req.body.isActive !== false,
     publishedAt: req.body.publishedAt || existing.publishedAt,
+    ...(req.body.seo && { seo: parseSeo(req.body.seo) }),
   });
 
   res.json(journal);
@@ -185,6 +200,7 @@ const deleteJournal = asyncHandler(async (req, res) => {
     throw new Error("Journal not found");
   }
 
+  res.locals.subject = journal.title;
   res.json({ message: "Journal removed" });
 });
 

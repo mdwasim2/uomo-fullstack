@@ -1,14 +1,17 @@
 const Journal = require("../../models/journalModel");
-const { cleanHtml } = require("../../utils/html");
+const { prepareHtml } = require("../../media/services/mediaInfoService");
 const { contains } = require("../../utils/query");
 const { uploadImage, deleteImageByUrl } = require("../../utils/cloudinary");
 
-const buildSearchFilter = ({ isActive, category, search } = {}) => {
+const buildSearchFilter = ({ isActive, category, search, isPublic } = {}) => {
   const filter = {};
 
   if (typeof isActive === "boolean") {
     filter.isActive = isActive;
   }
+
+  // Posts dated in the future wait for their day
+  if (isPublic) filter.publishedAt = { $lte: new Date() };
 
   if (category) {
     filter.category = category;
@@ -44,7 +47,9 @@ const getJournalBySlug = async (slug) => Journal.findOne({ slug }).lean();
 
 const createJournal = async (payload) => {
   const data = { ...payload };
-  if (data.content !== undefined) data.content = cleanHtml(data.content);
+  if (data.content !== undefined) {
+    data.content = await prepareHtml(data.content);
+  }
 
   if (data.coverImage) {
     data.coverImage = await uploadImage(data.coverImage, "journals");
@@ -58,7 +63,9 @@ const updateJournal = async (id, payload) => {
   if (!existing) return null;
 
   const data = { ...payload };
-  if (data.content !== undefined) data.content = cleanHtml(data.content);
+  if (data.content !== undefined) {
+    data.content = await prepareHtml(data.content);
+  }
 
   if (
     data.coverImage &&
@@ -73,7 +80,7 @@ const updateJournal = async (id, payload) => {
   }
 
   return Journal.findByIdAndUpdate(id, data, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).lean();
 };

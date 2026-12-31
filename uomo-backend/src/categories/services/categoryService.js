@@ -2,7 +2,37 @@ const Subcategory = require("../../models/subcategoryModel");
 const Category = require("../../models/categoryModel");
 const Product = require("../../models/productModel");
 const httpError = require("../../utils/httpError");
+const { slugify, uniqueSlug } = require("../../utils/query");
 const { uploadImage, deleteImageByUrl } = require("../../utils/cloudinary");
+
+/**
+ * Categories saved before they had addresses get one from their name. A name
+ * without Latin letters has none to offer, so the id stands in.
+ */
+const withSlug = (category) =>
+  category && {
+    ...category,
+    slug: category.slug || slugify(category.title) || String(category._id),
+  };
+
+/** A typed address must be free; one made from the name may get a number. */
+const resolveSlug = async (payload, existing) => {
+  const typed = slugify(payload.slug);
+  if (payload.slug && !typed) {
+    throw httpError(400, "Enter an address using letters or numbers");
+  }
+  if (typed) {
+    const clash = await Category.exists({
+      slug: typed,
+      _id: { $ne: existing?._id },
+    });
+    if (clash) throw httpError(409, `Another category already uses ${typed}`);
+    return typed;
+  }
+  if (existing?.slug) return existing.slug;
+  const base = slugify(payload.title || existing?.title) || "category";
+  return uniqueSlug(Category, base, existing?._id);
+};
 
 const normalizeSlotPosition = (value) => {
   if (value === undefined || value === null || value === "") return undefined;
@@ -44,13 +74,30 @@ const listCategories = async (filter = {}, options = {}) => {
     Category.countDocuments(filter),
   ]);
 
-  return { items, total, page, limit };
+  return { items: items.map(withSlug), total, page, limit };
 };
 
-const getCategoryById = async (id) => Category.findById(id).lean();
+const getCategoryById = async (id) =>
+  withSlug(await Category.findById(id).lean());
+
+/** The answer carries the current address, so an old one can redirect. */
+const getCategoryBySlug = async (value) => {
+  const slug = String(value).toLowerCase();
+  const isActive = true;
+  const category =
+    (await Category.findOne({ slug, isActive }).lean()) ||
+    (await Category.findOne({ previousSlugs: slug, isActive }).lean()) ||
+    (await Category.find({ slug: null, isActive }).lean()).find(
+      (item) => withSlug(item).slug === slug,
+    );
+  if (!category) throw httpError(404, "Category not found");
+  return withSlug(category);
+};
 
 const createCategory = async (payload) => {
   const data = { ...payload };
+  delete data.previousSlugs;
+  data.slug = await resolveSlug(payload);
 
   data.slotPosition = normalizeSlotPosition(data.slotPosition);
   await assertSlotPositionAvailable(data.slotPosition);
@@ -70,6 +117,10 @@ const updateCategory = async (id, payload) => {
   const data = { ...payload };
   const existing = await Category.findById(id).lean();
   if (!existing) return null;
+  delete data.previousSlugs;
+  data.slug = await resolveSlug(payload, existing);
+  const oldSlug = withSlug(existing).slug;
+  if (data.slug !== oldSlug) data.$addToSet = { previousSlugs: oldSlug };
 
   data.slotPosition = normalizeSlotPosition(data.slotPosition);
   await assertSlotPositionAvailable(data.slotPosition, id);
@@ -87,7 +138,7 @@ const updateCategory = async (id, payload) => {
   }
 
   const updated = await Category.findByIdAndUpdate(id, data, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).lean();
   // Products store the title, so a rename has to follow through
@@ -97,7 +148,7 @@ const updateCategory = async (id, payload) => {
       { category: updated.title },
     );
   }
-  return updated;
+  return withSlug(updated);
 };
 
 const deleteCategory = async (id) => {
@@ -135,9 +186,11 @@ const reorderCategories = async (ids) =>
   );
 
 module.exports = {
+  withSlug,
   reorderCategories,
   listCategories,
   getCategoryById,
+  getCategoryBySlug,
   createCategory,
   updateCategory,
   deleteCategory,

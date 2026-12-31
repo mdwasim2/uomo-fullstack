@@ -1,7 +1,11 @@
 const sanitizeHtml = require("sanitize-html");
 
-/** Clean rich text from the admin editor before it is stored. */
-const cleanHtml = (value) =>
+/**
+ * Clean rich text from the admin editor before it is stored. `media` maps
+ * image addresses to what the library knows about them, to fill in missing
+ * descriptions and the size, which stops the page from jumping as they load.
+ */
+const cleanHtml = (value, media) =>
   sanitizeHtml(String(value || ""), {
     allowedTags: sanitizeHtml.defaults.allowedTags.concat([
       "img",
@@ -19,7 +23,7 @@ const cleanHtml = (value) =>
       ...sanitizeHtml.defaults.allowedAttributes,
       "*": ["style", "class", "id", "align", "dir"],
       a: ["href", "name", "target", "rel", "title"],
-      img: ["src", "alt", "title", "width", "height", "loading"],
+      img: ["src", "alt", "title", "width", "height", "loading", "decoding"],
       iframe: ["src", "width", "height", "allowfullscreen", "title"],
       td: ["colspan", "rowspan"],
       th: ["colspan", "rowspan", "scope"],
@@ -54,6 +58,23 @@ const cleanHtml = (value) =>
       "maps.google.com",
     ],
     transformTags: {
+      img: (tagName, attribs) => {
+        const known = media?.get?.(attribs.src);
+        const size =
+          known?.width && !attribs.width && !attribs.height
+            ? { width: String(known.width), height: String(known.height) }
+            : {};
+        return {
+          tagName,
+          attribs: {
+            ...attribs,
+            ...size,
+            alt: attribs.alt || known?.alt || "",
+            loading: "lazy",
+            decoding: "async",
+          },
+        };
+      },
       a: (tagName, attribs) => ({
         tagName,
         attribs:

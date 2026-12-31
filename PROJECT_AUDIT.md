@@ -40,6 +40,8 @@ A purchased template with demo pages (charts, UI elements, blank pages) around p
 | Saving account details showed success without saving | Saves |
 | No sitemap or robots file; the same description on every page | Metadata, sitemap, robots and structured data for each page |
 
+The website editor, roles and speed were audited again later: see [docs/CMS.md](docs/CMS.md).
+
 ## Still true
 
 See "Remaining issues" in [OVERNIGHT_REPORT.md](OVERNIGHT_REPORT.md).

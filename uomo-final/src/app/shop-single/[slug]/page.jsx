@@ -1,9 +1,20 @@
 import { notFound } from "next/navigation";
-import { fetchProductBySlug, fetchSettings } from "@/api/serverFetch";
+import {
+  fetchCategories,
+  fetchProductBySlug,
+  fetchSettings,
+} from "@/api/serverFetch";
 import JsonLd from "@/component/common/JsonLd";
 import ProductDetails from "@/component/shopMain/shopSingle/ProductDetails";
-import { isSoldOut, priceOf, productPath, shopPath } from "@/lib/product";
-import { SITE_URL, pageMetadata, toDescription } from "@/lib/seo";
+import {
+  categoryPath,
+  findCategory,
+  isSoldOut,
+  priceOf,
+  productPath,
+} from "@/lib/product";
+import { pageMetadata } from "@/lib/pageMetadata";
+import { SITE_URL, breadcrumbData, toDescription } from "@/lib/seo";
 
 export const generateStaticParams = () => [];
 
@@ -19,7 +30,7 @@ export const generateMetadata = async ({ params }) => {
 };
 
 /** Lets search engines show the price, stock and rating. */
-const structuredData = (product) => {
+const structuredData = (product, category) => {
   const url = `${SITE_URL}${productPath(product)}`;
   const prices = product.variants.length
     ? product.variants.map((variant) => priceOf(product, variant))
@@ -53,41 +64,31 @@ const structuredData = (product) => {
         availability: `https://schema.org/${isSoldOut(product) ? "OutOfStock" : "InStock"}`,
       },
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        ["Shop", `${SITE_URL}/shop`],
-        ...(product.category
-          ? [
-              [
-                product.category,
-                `${SITE_URL}${shopPath({ category: product.category })}`,
-              ],
-            ]
-          : []),
-        [product.title, url],
-      ].map(([name, item], index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        name,
-        item,
-      })),
-    },
+    breadcrumbData([
+      ["Shop", "/shop"],
+      ...(category ? [[category.title, categoryPath(category)]] : []),
+      [product.title, productPath(product)],
+    ]),
   ];
 };
 
 const Page = async ({ params }) => {
   const { slug } = await params;
-  const [product, { appearance }] = await Promise.all([
+  const [product, { appearance }, categories] = await Promise.all([
     fetchProductBySlug(slug),
     fetchSettings(),
+    fetchCategories(),
   ]);
   if (!product) notFound();
 
   return (
     <>
-      <JsonLd data={structuredData(product)} />
+      <JsonLd
+        data={structuredData(
+          product,
+          findCategory(categories, product.category),
+        )}
+      />
       <ProductDetails
         key={product.id}
         product={product}

@@ -5,7 +5,7 @@ import { FiChevronDown } from "react-icons/fi";
 import { Link, useLocation } from "react-router-dom";
 import Container from "@/component/common/Container";
 import Images from "@/component/common/Images";
-import { shopPath } from "@/lib/product";
+import { categoryPath } from "@/lib/product";
 import { useCategoryTree } from "@/lib/settingsContext";
 import { isCurrentPath } from "./paths";
 
@@ -20,7 +20,7 @@ const CategoryPanel = ({ onNavigate }) => {
           {categories.map((category) => (
             <li key={category._id}>
               <Link
-                to={shopPath({ category: category.title })}
+                to={categoryPath(category)}
                 onClick={onNavigate}
                 className="link_underline texts_16_medium text-head"
               >
@@ -30,10 +30,7 @@ const CategoryPanel = ({ onNavigate }) => {
                 {category.children.map((title) => (
                   <li key={title}>
                     <Link
-                      to={shopPath({
-                        category: category.title,
-                        subcategory: title,
-                      })}
+                      to={categoryPath(category, { subcategory: title })}
                       onClick={onNavigate}
                       className="inline-block py-1 texts_14_regular text-second hover:text-head"
                     >
@@ -67,7 +64,7 @@ const CategoryPanel = ({ onNavigate }) => {
           {pictured.map((category) => (
             <Link
               key={category._id}
-              to={shopPath({ category: category.title })}
+              to={categoryPath(category)}
               onClick={onNavigate}
               tabIndex={-1}
               aria-hidden="true"

@@ -62,7 +62,12 @@ const Post = ({ item, layout }) => {
   );
 };
 
-const BlogVariant = ({ layout = "default", journals }) => {
+const BlogVariant = ({
+  layout = "default",
+  journals,
+  title = "Journal",
+  header,
+}) => {
   const isGrid = layout === "grid" || layout === "default";
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -99,10 +104,13 @@ const BlogVariant = ({ layout = "default", journals }) => {
 
   return (
     <div className="pb-16 lg:pb-24">
-      <div className="bg-[#f1ece6] py-10 text-center lg:py-16">
-        <h1 className="head_35_bold text-head">Journal</h1>
-      </div>
+      {!header && (
+        <div className="bg-[#f1ece6] py-10 text-center lg:py-16">
+          <h1 className="head_35_bold text-head">{title}</h1>
+        </div>
+      )}
       <Container className="pt-10">
+        {header}
         {layout !== "sidebar" && (
           <div className="flex flex-wrap justify-center gap-7 pb-10">
             {categoryButtons}
@@ -135,7 +143,12 @@ const BlogVariant = ({ layout = "default", journals }) => {
                 .slice(0, limit)
                 .map((item, index) =>
                   isGrid ? (
-                    <PostCard key={item._id} post={item} priority={index < 2} />
+                    <PostCard
+                      key={item._id}
+                      post={item}
+                      priority={index < 2}
+                      headingLevel="h2"
+                    />
                   ) : (
                     <Post key={item._id} item={item} layout={layout} />
                   ),

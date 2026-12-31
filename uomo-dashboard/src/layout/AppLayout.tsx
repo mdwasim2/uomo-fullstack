@@ -555,7 +555,7 @@ function Profile() {
     "flex h-10 w-full items-center gap-3 px-4 text-left hover:bg-raised";
   const role =
     user?.role === "admin"
-      ? "Administrator"
+      ? "Super admin"
       : user?.role === "merchant"
         ? user.businessName || "Merchant"
         : user?.roleName || "Staff";

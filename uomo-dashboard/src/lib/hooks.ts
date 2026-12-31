@@ -92,9 +92,12 @@ export function useDebounced<T>(value: T, delay = 300) {
 export function useDraft<T>(source: T | undefined) {
   const [draft, setDraft] = useState(source);
   const [base, setBase] = useState(source);
-  if (source !== base) {
+  // Apart from `base`, which `accept` changes while the source stays the same
+  const [seen, setSeen] = useState(source);
+  if (source !== seen) {
     // New data from the server replaces the copy, unless it is being edited
     const edited = JSON.stringify(draft) !== JSON.stringify(base);
+    setSeen(source);
     setBase(source);
     if (!edited || draft === undefined) setDraft(source);
   }

@@ -70,7 +70,7 @@ const createBranch = async (payload) => Branch.create(payload);
 
 const updateBranch = async (id, payload) =>
   Branch.findByIdAndUpdate(id, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).lean();
 

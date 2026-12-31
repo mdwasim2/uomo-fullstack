@@ -26,7 +26,7 @@ if (
 
 // Demo images are written to disk, never to a real Cloudinary account
 process.env.UPLOAD_DRIVER = "local";
-const { uploadImage } = require("../src/utils/cloudinary");
+const { storeImage } = require("../src/utils/cloudinary");
 const model = (name) => require(`../src/models/${name}Model`);
 
 const PASSWORD = "Password123!";
@@ -151,19 +151,17 @@ const run = async () => {
     "bannerRightImg.png",
   ]) {
     const buffer = await fs.readFile(path.join(ASSETS, file));
-    const url = await uploadImage(buffer, "library");
-    image[file.split(".")[0]] = url;
-    await Media.create({
-      url,
-      filename: file,
-      folder: "library",
-      size: buffer.length,
-    });
+    const stored = await storeImage(buffer, "library");
+    image[file.split(".")[0]] = stored.url;
+    await Media.create({ ...stored, filename: file, folder: "library" });
   }
 
   const password = await bcrypt.hash(PASSWORD, 10);
-  const { DEFAULT_ROLES } = require("../src/utils/permissions");
-  const roles = await Role.insertMany(DEFAULT_ROLES);
+  const { DEFAULT_ROLES, ROLE_VERSION } = require("../src/utils/permissions");
+  const roles = await Role.insertMany(
+    DEFAULT_ROLES.map((role) => ({ ...role, version: ROLE_VERSION })),
+  );
+  const roleNamed = (name) => roles.find((role) => role.name === name)._id;
   const admin = await User.create({
     name: "Store Owner",
     email: "admin@example.com",
@@ -176,14 +174,14 @@ const run = async () => {
       email: "packer@example.com",
       password,
       role: "staff",
-      staffRole: roles[1]._id,
+      staffRole: roleNamed("Order fulfilment"),
     },
     {
       name: "Content Editor",
       email: "editor@example.com",
       password,
       role: "staff",
-      staffRole: roles[2]._id,
+      staffRole: roleNamed("Content manager"),
     },
     {
       name: "Mina Textiles",
@@ -255,12 +253,7 @@ const run = async () => {
     })),
   );
 
-  const photos = [
-    "product",
-    "productstwo",
-    "womencollection",
-    "mencollection",
-  ];
+  const photos = ["product", "productstwo", "womencollection", "mencollection"];
   const products = [];
   for (const [
     index,

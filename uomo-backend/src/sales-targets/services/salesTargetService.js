@@ -122,7 +122,7 @@ const upsertCurrentSalesTarget = async (periodType, targetAmount, userId) => {
       setBy: userId,
     },
     {
-      new: true,
+      returnDocument: "after",
       upsert: true,
       runValidators: true,
       setDefaultsOnInsert: true,

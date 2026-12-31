@@ -74,7 +74,7 @@ const PriceRange = ({ highest, value, onChange }) => {
 };
 
 const ShopFacets = ({ products, shop, className = "space-y-8" }) => {
-  const { filters, change, toggle, clear } = shop;
+  const { filters, chosen, change, toggle, clear } = shop;
 
   const options = useMemo(() => {
     const variants = products.flatMap((item) => item.variants);
@@ -133,7 +133,7 @@ const ShopFacets = ({ products, shop, className = "space-y-8" }) => {
             On sale
           </label>
         )}
-        {countFilters(filters) > 0 && (
+        {countFilters(chosen) > 0 && (
           <button
             type="button"
             onClick={clear}

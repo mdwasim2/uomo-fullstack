@@ -9,20 +9,15 @@ const TOKEN_TTL_MS = 60 * 60 * 1000;
 const hashToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
-const requestPasswordReset = async (email) => {
-  if (typeof email !== "string" || !email.trim()) {
-    throw httpError(400, "Email is required");
-  }
-
-  const isDevelopment = process.env.NODE_ENV === "development";
-  if (!isMailConfigured() && !isDevelopment) {
+const assertCanSend = () => {
+  if (!isMailConfigured() && process.env.NODE_ENV !== "development") {
     throw httpError(503, "Password reset email is not available right now");
   }
+};
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
-  // The caller always sends the same reply, so accounts cannot be discovered
-  if (!user || !user.isActive) return;
-
+/** Email a one-hour link. In development without SMTP it is logged instead. */
+const sendResetLink = async (user) => {
+  assertCanSend();
   const token = crypto.randomBytes(32).toString("hex");
   await User.updateOne(
     { _id: user._id },
@@ -42,13 +37,26 @@ const requestPasswordReset = async (email) => {
     return;
   }
 
-  // Not awaited: response time must not reveal whether the account exists
-  sendMail({
+  await sendMail({
     to: user.email,
     subject: "Reset your Uomo password",
     text: `Use this link to choose a new password. It expires in 1 hour.\n\n${link}\n\nIf you did not ask for this, you can ignore this email.`,
     html: `<p>Use this link to choose a new password. It expires in 1 hour.</p><p><a href="${link}">Reset password</a></p><p>If you did not ask for this, you can ignore this email.</p>`,
-  }).catch((error) =>
+  });
+};
+
+const requestPasswordReset = async (email) => {
+  if (typeof email !== "string" || !email.trim()) {
+    throw httpError(400, "Email is required");
+  }
+  assertCanSend();
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  // The caller always sends the same reply, so accounts cannot be discovered
+  if (!user || !user.isActive) return;
+
+  // Not awaited: response time must not reveal whether the account exists
+  sendResetLink(user).catch((error) =>
     console.error("Password reset email failed:", error.message),
   );
 };
@@ -78,4 +86,4 @@ const resetPassword = async (token, password) => {
   if (!user) throw httpError(400, "This reset link is invalid or has expired");
 };
 
-module.exports = { requestPasswordReset, resetPassword };
+module.exports = { requestPasswordReset, sendResetLink, resetPassword };

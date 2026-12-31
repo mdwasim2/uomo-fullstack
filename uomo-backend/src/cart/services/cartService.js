@@ -153,7 +153,7 @@ const clearCart = async (userId) =>
   Cart.findOneAndUpdate(
     { user: userId },
     { items: [], total: 0 },
-    { new: true, upsert: true },
+    { returnDocument: "after", upsert: true },
   ).lean();
 
 module.exports = {

@@ -10,9 +10,11 @@ import {
   LoadError,
   PageHeader,
   PageSkeleton,
+  PublishNote,
   Status,
 } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { useAction, useList } from "../../lib/hooks";
 
 type Question = {
@@ -30,6 +32,9 @@ export default function Faq() {
     values: Values;
   } | null>(null);
   const [order, setOrder] = useState<string[]>([]);
+  const { canPublish } = useAuth();
+  const isLocked =
+    !canPublish && Boolean(editing?.id) && Boolean(editing?.values.isActive);
   const confirm = useConfirm();
   const options = {
     refresh: ["/cms/admin/faqs"],
@@ -66,7 +71,7 @@ export default function Faq() {
       variant="primary"
       icon={Plus}
       onClick={() =>
-        setEditing({ values: { isActive: true, group: "General" } })
+        setEditing({ values: { isActive: canPublish, group: "General" } })
       }
     >
       Add question
@@ -76,7 +81,7 @@ export default function Faq() {
     <>
       <PageHeader
         title="FAQ"
-        description="Drag to change the order"
+        description={canPublish ? "Drag to change the order" : undefined}
         actions={add}
       />
       <Card flush>
@@ -92,7 +97,7 @@ export default function Faq() {
           >
             {(item, handle) => (
               <div className="flex items-center gap-2 border-b border-line py-2 pr-5 pl-3">
-                {handle}
+                {canPublish && handle}
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.question}</p>
                   <p className="truncate text-sm text-muted">{item.answer}</p>
@@ -134,7 +139,7 @@ export default function Faq() {
           onSubmit={() => save.mutate(editing)}
           footer={
             <>
-              {editing.id && (
+              {editing.id && !isLocked && (
                 <Button
                   variant="danger"
                   className="mr-auto"
@@ -154,12 +159,18 @@ export default function Faq() {
                 </Button>
               )}
               <Button onClick={() => setEditing(null)}>Cancel</Button>
-              <Button type="submit" variant="primary" busy={save.isPending}>
+              <Button
+                type="submit"
+                variant="primary"
+                busy={save.isPending}
+                disabled={isLocked}
+              >
                 Save
               </Button>
             </>
           }
         >
+          <PublishNote show={!canPublish} isLive={isLocked} />
           <Fields
             values={editing.values}
             onChange={(values) => setEditing({ ...editing, values })}
@@ -176,7 +187,12 @@ export default function Faq() {
                 label: "Group",
                 hint: "Questions in a group appear together",
               },
-              { name: "isActive", label: "Show in the store", type: "switch" },
+              {
+                name: "isActive",
+                label: "Show in the store",
+                type: "switch",
+                when: () => canPublish,
+              },
             ]}
           />
         </Dialog>

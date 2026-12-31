@@ -1,5 +1,5 @@
 import Images from "@/component/common/Images";
-import { shopPath } from "@/lib/product";
+import { categoryPath } from "@/lib/product";
 import SectionTitle from "./SectionTitle";
 import UnderlineLink from "./UnderlineLink";
 
@@ -20,6 +20,7 @@ const Tile = ({ item, eyebrow, isLarge, className }) => (
       <>
         <Images
           imgSrc={item.image}
+          imgAlt={item.imageAlt}
           sizes={isLarge ? HALF : QUARTER}
           className="h-full w-full object-cover"
         />
@@ -34,7 +35,7 @@ const Tile = ({ item, eyebrow, isLarge, className }) => (
       <h3 className="pb-1.5 text-[20px] font-bold uppercase leading-tight text-head lg:text-[26px]">
         {item.title}
       </h3>
-      <UnderlineLink to={shopPath({ category: item.title })}>
+      <UnderlineLink to={categoryPath(item)}>
         Shop now<span className="sr-only">: {item.title}</span>
       </UnderlineLink>
     </div>

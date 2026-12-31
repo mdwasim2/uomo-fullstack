@@ -15,9 +15,8 @@ import Product from "@/component/common/Product";
 import HomeDeal from "@/component/layouts/home/Deal";
 import Stars from "@/component/reviews/Stars";
 import { formatBDT } from "@/lib/money";
-import { isSoldOut, productPath } from "@/lib/product";
+import { categoryPath, isSoldOut, productPath } from "@/lib/product";
 import { useSettings } from "@/lib/settingsContext";
-import { categoryPath } from "./Heroes";
 
 const Section = ({ title, children, className = "", dark, tint }) => (
   <section

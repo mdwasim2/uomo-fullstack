@@ -44,6 +44,11 @@ export const toLocalInput = (value?: string | null) => {
     .slice(0, 16);
 };
 
+export const fileSize = (bytes = 0) =>
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
 export const plural = (count: number, one: string, many = `${one}s`) =>
   `${number(count)} ${count === 1 ? one : many}`;
 

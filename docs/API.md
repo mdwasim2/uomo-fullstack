@@ -31,28 +31,37 @@ Everything is under `/api`. `src/routes/index.js` in the backend lists the prefi
 | `GET /returns/mine`, `POST /returns` | signed in | Returns of delivered orders, within the return window |
 | `POST /payments/sslcommerz/checkout` | public | `{ orderId, phone }`. Returns `gatewayUrl` |
 | `POST /contact`, `/newsletter/subscribe` | public | Forms, rate limited |
-| `GET /cms/settings`, `/cms/home`, `/cms/pages`, `/cms/pages/slug/:slug`, `/cms/faqs` | public | Published website content |
+| `GET /cms/settings`, `/cms/home`, `/cms/pages`, `/cms/pages/slug/:slug`, `/cms/faqs` | public | Published website content. The slug of a page the storefront draws itself, such as `contact`, answers with what the dashboard changed on it. Home and pages include `alts`: image descriptions by address |
+| `GET /categories/slug/:slug` | public | One category that is shown |
+| `POST /analytics/vitals` | public | Loading times of one visit, without anything about the visitor. Rate limited |
 
 ## Dashboard
 
 | Endpoint | Permission | Purpose |
 | --- | --- | --- |
 | `/analytics/report`, `/analytics/tasks` | `reports.view`, dashboard | Sales reports and things to do |
+| `GET /analytics/vitals?days&device` | `reports.view` | Loading times of real visits, 75th percentile, by kind of page |
+| `GET /analytics/website` | dashboard | Pages, categories, media, recent changes and activity. Parts the person may not open are `null` |
 | `GET /orders`, `/orders/export`, `/orders/:id` | `orders.view` | List, CSV, detail |
 | `PUT /orders/:id`, `/orders/bulk`, `POST /orders/:id/notes`, `/orders/:id/refunds` | `orders.manage` | Status, courier, notes, refunds recorded by hand |
 | `GET /payments`, `GET /returns`, `PUT /returns/:id` | `orders.view`, `orders.manage` | Payments and returns |
 | `/products/admin…`, `POST, PUT, DELETE /products` | `products.manage` or merchant | Products, variants, bulk edits, CSV import and export. Merchants only see their own |
-| `/categories`, `/subcategories`, `/brands` (writes) | `products.manage` | Including order and approval |
+| `/categories`, `/subcategories` (writes) | `categories.manage` | Including order, address, description and SEO |
+| `/brands` (writes) | `products.manage` | Including approval |
 | `/inventory`, `/inventory/adjust`, `/inventory/movements` | `inventory.manage` | Stock and its history |
 | `/customers`, `/customers/export`, `/auth/merchants…`, `/auth/users/:id/toggle-active` | `customers.view`, `customers.manage` | Customers and merchants |
 | `GET /reviews`, `PUT, DELETE /reviews/:id` | `reviews.manage` | Moderate, answer, feature |
 | `GET /contact`, `PUT, DELETE /contact/:id` | `messages.manage` | Messages |
 | `/coupons`, `/newsletter`, `/newsletter/export` | `marketing.manage` | Coupons and subscribers |
-| `/cms/admin/home`, `…/draft`, `…/publish`, `…/preview` | `content.manage` | Homepage editor |
-| `/cms/admin/pages`, `/cms/admin/faqs`, `/journals`, `/collection-sections`, `/branches/admin`, `/partner-companies` | `content.manage` | Website content |
+| `/cms/admin/home`, `…/draft`, `…/publish`, `…/preview` | `home.manage`; publishing also needs `content.publish` | Homepage editor |
+| `/cms/admin/pages…` | `pages.manage`; anything live also needs `content.publish` | Pages with drafts, sections and SEO, and the built-in pages |
+| `GET /cms/admin/seo`, `PUT /cms/admin/seo/:type/:id` | `seo.manage` | Titles and descriptions of every page, with what to improve |
+| `/cms/admin/faqs`, `/journals`, `/collection-sections`, `/branches/admin`, `/partner-companies` | `content.manage` | Website content |
 | `GET, PUT /cms/admin/settings` | depends on the group | Store, menus, appearance, SEO, checkout, delivery |
-| `/media` | dashboard; changes need `content.manage` | Image library, with where each image is used |
-| `/staff`, `/staff/roles`, `/staff/activity` | admin | Staff, roles, activity log |
+| `GET, POST /media`, `GET /media/folders`, `/media/:id/usage` | dashboard | Search, filter and upload images and PDFs. Shows where a file is used |
+| `PUT /media/:id`, `/media/move`, `POST /media/:id/replace`, `DELETE /media/:id` | `media.manage` | Describe, rename, move, replace everywhere, delete. A file in use cannot be deleted |
+| `/staff…`, `/staff/roles…`, `POST /staff/:id/password-reset`, `/staff/:id/sign-out` | `staff.manage` | Staff and roles. Nobody can give access they do not have |
+| `GET /staff/activity?user&area&from&to` | `activity.view` | Activity log |
 | `/events`, `/notifications`, `/search`, `/sales-targets` | dashboard | Calendar, notifications, search, targets |
 
 `/banners`, `/spring-collections`, `/limited-editions` and `/delivery-charge` come from the earlier version and still work.

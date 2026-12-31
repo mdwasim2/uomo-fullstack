@@ -165,7 +165,7 @@ const updateReturn = async (
         ...(set.status === "received" && restock ? { restocked: true } : {}),
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (!updated) throw httpError(409, "Someone else just changed this return");
 

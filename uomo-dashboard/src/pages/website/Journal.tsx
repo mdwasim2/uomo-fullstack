@@ -79,7 +79,11 @@ export default function JournalPosts() {
               key: "status",
               label: "Status",
               render: (row) => (
-                <Status value={row.isActive ? "published" : "draft"} />
+                <Status value={row.isActive ? "published" : "draft"}>
+                  {row.isActive && new Date(row.publishedAt) > new Date()
+                    ? "Scheduled"
+                    : undefined}
+                </Status>
               ),
             },
           ]}

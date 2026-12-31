@@ -132,7 +132,7 @@ const saveNote = async (id, adminNote) => {
   const updated = await User.findOneAndUpdate(
     { _id: id, role: "user" },
     { adminNote },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!updated) throw httpError(404, "Customer not found");
   return getCustomer(id);

@@ -2,6 +2,8 @@ const asyncHandler = require("express-async-handler");
 const settingsService = require("../services/settingsService");
 const homeService = require("../services/homeService");
 const pageService = require("../services/pageService");
+const seoService = require("../services/seoService");
+const { prepareHtml } = require("../../media/services/mediaInfoService");
 const Faq = require("../../models/faqModel");
 const httpError = require("../../utils/httpError");
 const { hasPermission } = require("../../utils/permissions");
@@ -25,14 +27,24 @@ const getSettingsForEditing = asyncHandler(async (_req, res) => {
   res.json({ settings: await settingsService.getSettings(), fonts: FONTS });
 });
 
-/** Each group of settings belongs to one of two permissions. */
-const CONTENT_GROUPS = [
-  "announcement",
-  "appearance",
-  "header",
-  "footer",
-  "social",
-];
+/** The permission each group of settings needs. */
+const GROUP_PERMISSION = {
+  announcement: "appearance.manage",
+  appearance: "appearance.manage",
+  header: "appearance.manage",
+  footer: "appearance.manage",
+  social: "appearance.manage",
+  seo: "seo.manage",
+  store: "settings.manage",
+  checkout: "settings.manage",
+  tracking: "settings.manage",
+};
+
+const assertMayPublish = (req) => {
+  if (!hasPermission(req.user, "content.publish")) {
+    throw httpError(403, "Someone with permission to publish has to do this");
+  }
+};
 
 const updateSettings = asyncHandler(async (req, res) => {
   const groups = Object.keys(req.body || {}).filter(
@@ -41,10 +53,7 @@ const updateSettings = asyncHandler(async (req, res) => {
   if (!groups.length) throw httpError(400, "Nothing to save");
 
   groups.forEach((key) => {
-    const needed = CONTENT_GROUPS.includes(key)
-      ? "content.manage"
-      : "settings.manage";
-    if (!hasPermission(req.user, needed)) {
+    if (!hasPermission(req.user, GROUP_PERMISSION[key])) {
       throw httpError(403, "Your role does not allow this");
     }
   });
@@ -77,11 +86,12 @@ const discardHomeDraft = asyncHandler(async (_req, res) => {
 });
 
 const previewHome = asyncHandler(async (req, res) => {
-  res.json({
-    sections: await homeService.resolveSections(
-      req.body.sections.filter((section) => section.visible),
-    ),
-  });
+  res.json(await homeService.presentSections(req.body.sections));
+});
+
+const previewPage = asyncHandler(async (req, res) => {
+  const page = { ...req.body, content: await prepareHtml(req.body.content) };
+  res.json(await pageService.present(page));
 });
 
 const getPublishedPages = asyncHandler(async (_req, res) => {
@@ -107,13 +117,32 @@ const getPage = asyncHandler(async (req, res) => {
   res.json(await pageService.getPage(assertObjectId(req.params.id)));
 });
 
+const listBuiltInPages = asyncHandler(async (_req, res) => {
+  res.json({ items: await pageService.listBuiltIn() });
+});
+
+const openBuiltInPage = asyncHandler(async (req, res) => {
+  res.json(await pageService.openBuiltIn(req.params.slug, req.user.id));
+});
+
 const createPage = asyncHandler(async (req, res) => {
+  if (req.body.status === "published") assertMayPublish(req);
   res.status(201).json(await pageService.savePage(null, req.body, req.user.id));
 });
 
 const updatePage = asyncHandler(async (req, res) => {
+  const id = assertObjectId(req.params.id);
+  const existing = await pageService.getPage(id);
+  // Taking a live page down is as visible as putting one up
+  if (existing.status === "published" || req.body.status === "published") {
+    assertMayPublish(req);
+  }
+  res.json(await pageService.savePage(id, req.body, req.user.id));
+});
+
+const savePageDraft = asyncHandler(async (req, res) => {
   res.json(
-    await pageService.savePage(
+    await pageService.saveDraft(
       assertObjectId(req.params.id),
       req.body,
       req.user.id,
@@ -121,9 +150,32 @@ const updatePage = asyncHandler(async (req, res) => {
   );
 });
 
+const discardPageDraft = asyncHandler(async (req, res) => {
+  res.json(await pageService.discardDraft(assertObjectId(req.params.id)));
+});
+
 const deletePage = asyncHandler(async (req, res) => {
-  await pageService.deletePage(assertObjectId(req.params.id));
+  const id = assertObjectId(req.params.id);
+  const existing = await pageService.getPage(id);
+  if (existing.status === "published") assertMayPublish(req);
+  await pageService.deletePage(id);
+  res.locals.subject = existing.title;
   res.json({ message: "Page deleted" });
+});
+
+const listSeo = asyncHandler(async (req, res) => {
+  res.json(
+    await seoService.listSeo(
+      req.query,
+      parseListOptions(req.query, { limit: 25 }),
+    ),
+  );
+});
+
+const updateSeo = asyncHandler(async (req, res) => {
+  res.json(
+    await seoService.updateSeo(req.params.type, req.params.id, req.body),
+  );
 });
 
 const getFaqs = asyncHandler(async (_req, res) => {
@@ -155,7 +207,7 @@ const updateFaq = asyncHandler(async (req, res) => {
   const faq = await Faq.findByIdAndUpdate(
     assertObjectId(req.params.id),
     req.body,
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
   if (!faq) throw httpError(404, "Question not found");
   res.json(faq);
@@ -164,6 +216,7 @@ const updateFaq = asyncHandler(async (req, res) => {
 const deleteFaq = asyncHandler(async (req, res) => {
   const faq = await Faq.findByIdAndDelete(assertObjectId(req.params.id));
   if (!faq) throw httpError(404, "Question not found");
+  res.locals.subject = faq.question;
   res.json({ message: "Question deleted" });
 });
 
@@ -189,6 +242,13 @@ module.exports = {
   publishHome,
   discardHomeDraft,
   previewHome,
+  previewPage,
+  listBuiltInPages,
+  openBuiltInPage,
+  savePageDraft,
+  discardPageDraft,
+  listSeo,
+  updateSeo,
   getPublishedPages,
   getPublishedPage,
   listPages,

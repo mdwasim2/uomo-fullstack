@@ -622,3 +622,19 @@ const thumbUrl = (src: string, width: number) =>
         `/upload/c_fill,w_${width},h_${width},q_auto,f_auto/`,
       )
     : src;
+
+/** For people who may edit but not publish. */
+export const PublishNote = ({
+  show,
+  isLive,
+}: {
+  show: boolean;
+  isLive: boolean;
+}) =>
+  show && (
+    <p className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-warn">
+      {isLive
+        ? "This is on your website. Someone who may publish has to change it."
+        : "Saved as hidden until someone who may publish turns it on."}
+    </p>
+  );

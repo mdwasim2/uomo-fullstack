@@ -38,6 +38,10 @@ const journalSchema = new mongoose.Schema(
       trim: true,
       default: "Admin",
     },
+    seo: {
+      title: { type: String, trim: true, default: "" },
+      description: { type: String, trim: true, default: "" },
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -49,5 +53,7 @@ const journalSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+journalSchema.index({ isActive: 1, publishedAt: -1 });
 
 module.exports = mongoose.model("Journal", journalSchema);

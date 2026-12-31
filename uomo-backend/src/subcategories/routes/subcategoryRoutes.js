@@ -25,23 +25,28 @@ router.get("/category/:categoryId", getSubcategoriesByCategory);
 router.post(
   "/",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   imageUpload.single("image"),
   createSubcategory,
 );
 router.put(
   "/:id",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   imageUpload.single("image"),
   updateSubcategory,
 );
-router.delete("/:id", protect, can("products.manage"), deleteSubcategory);
-router.put("/:id/approve", protect, can("products.manage"), approveSubcategory);
+router.delete("/:id", protect, can("categories.manage"), deleteSubcategory);
+router.put(
+  "/:id/approve",
+  protect,
+  can("categories.manage"),
+  approveSubcategory,
+);
 router.get(
   "/admin/pending",
   protect,
-  can("products.manage"),
+  can("categories.manage"),
   getPendingSubcategories,
 );
 
